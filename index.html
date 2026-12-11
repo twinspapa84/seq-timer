@@ -40,7 +40,8 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .lines button small{font-weight:600;font-size:13px;margin-left:6px}
 .lines button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
 .res{background:var(--panel);border-radius:18px;padding:10px 16px 12px;display:grid;gap:2px}
-.res .top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);gap:8px}
+.res .top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);gap:6px}
+#baseBtn{flex:1 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{background:var(--key);border-radius:14px;padding:6px 12px;min-height:36px;font-weight:700;color:var(--acc);font-size:14px}
 .big{font-size:clamp(42px,13.5vw,58px);font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--acc);display:flex;align-items:baseline;gap:10px}
 .big small{font-size:16px;font-weight:700;color:var(--mute);letter-spacing:0}
@@ -73,7 +74,7 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 </style>
 
 <section class="res" aria-live="polite">
-  <div class="top"><button class="pill" id="baseBtn" style="color:var(--ink);font-weight:600">지금 <b id="now">--:--</b> 기준 · 바꾸기</button><button class="pill" id="histBtn" aria-label="계산 기록" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>기록</button></div>
+  <div class="top"><button class="pill" id="baseBtn" style="color:var(--ink);font-weight:600">지금 <b id="now">--:--</b> 기준 · 바꾸기</button><button class="pill" id="gapBtn" style="color:var(--mute)">공차</button><button class="pill" id="histBtn" aria-label="계산 기록" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>기록</button></div>
   <div class="big off" id="eta">--:--</div>
   <div class="sub" id="detail">넣은 서열과 라인 차량을 넣으면 바로 계산돼요</div>
   <div class="alm" id="almRow"></div>
@@ -172,7 +173,7 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 
 
 <style>
-.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:9}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));z-index:9}
 .dlg>div{background:var(--panel);border-radius:18px;padding:18px;width:100%;max-width:340px;display:grid;gap:12px}
 .dlg h3{margin:0;font-size:19px}
 .dlg input{width:100%;min-height:50px;font:inherit;font-size:22px;padding:8px 12px;border-radius:12px;border:2px solid var(--key);background:var(--bg);color:var(--ink)}
@@ -230,8 +231,8 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
   <button class="tg" id="bNow" aria-pressed="false">지금 시각으로 되돌리기</button>
 </div></div>
 <style>
-.hv{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
-.hv .hd{position:sticky;top:-10px;background:var(--bg);display:flex;align-items:center;gap:8px;padding:6px 0 10px;z-index:1}
+.hv{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:0 12px calc(20px + env(safe-area-inset-bottom))}
+.hv .hd{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;z-index:1}
 .hv .hd h3{flex:1;margin:0;font-size:20px}
 .hv .bk{min-height:44px;min-width:44px;border-radius:12px;background:var(--panel);font-size:22px}
 .hv .day{color:var(--mute);font-size:14px;font-weight:700;margin:12px 4px 6px}
@@ -253,6 +254,24 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
   <button class="ok" id="cfgOk">가져오기</button>
   <button class="tg" id="cfgNo" aria-pressed="false">취소</button>
 </div></div>
+<div class="dlg hide" id="gdlg" role="dialog" aria-modal="true" aria-labelledby="gT"><div>
+  <h3 id="gT">공차 운영</h3>
+  <p style="margin:0;color:var(--mute);font-size:14px">공차도 한 칸을 차지해서, 계산할 때 자동으로 더해요. 오늘 이 라인에만 적용되고 새벽 5시에 지워져요.</p>
+  <textarea id="gPaste" rows="4" placeholder="카톡 공지를 그대로 붙여넣기&#10;예) 241번 부터 실차 2: 공차 1 비율로 33회 운영됩니다" style="width:100%;font:inherit;font-size:15px;padding:10px;border-radius:12px;border:2px solid var(--key);background:var(--bg);color:var(--ink);resize:vertical;user-select:text;-webkit-user-select:text"></textarea>
+  <button class="add" id="gRead">공지에서 읽어오기</button>
+  <div style="display:grid;grid-template-columns:1.3fr 1fr auto 1fr 1fr;gap:4px;align-items:end;font-size:12px;color:var(--mute)">
+    <label>시작 번호<input type="number" inputmode="numeric" id="gS"></label>
+    <label>실차<input type="number" inputmode="numeric" id="gR" value="2"></label><span style="padding-bottom:12px">:</span>
+    <label>공차<input type="number" inputmode="numeric" id="gE" value="1"></label>
+    <label>횟수<input type="number" inputmode="numeric" id="gC"></label>
+  </div>
+  <button class="add" id="gAdd">+ 직접 추가</button>
+  <div id="gList" style="display:grid;gap:6px"></div>
+  <button class="ok" id="gOk">닫기</button>
+</div></div>
+<style>#gdlg input{width:100%;min-height:44px;font-size:17px;padding:6px;border-radius:10px;border:2px solid var(--key);background:var(--bg);color:var(--ink);text-align:center}
+.grow{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg);border-radius:12px;padding:8px 6px 8px 12px;font-size:15px}
+.grow b{color:#6fb3ff}</style>
 <div class="ring hide" id="ring" role="alertdialog" aria-labelledby="ringT"><div>
   <h3 id="ringT">결품 5분 전</h3><div class="t" id="ringEta"></div><p id="ringMsg"></p>
   <button id="ringOk">확인</button>
@@ -270,7 +289,7 @@ const dur=m=>{const r=Math.round(m),h=Math.floor(r/60),mm=r%60;return h?`${h}시
 const LEAD=5;
 
 const DEF=[{id:'l41',name:'41라인',pitch:1.5},{id:'l42',name:'42라인',pitch:3.07}];
-const st={lines:DEF.map(x=>({...x})),line:'l41',first:'',end:'',f:'end',at:0,fresh:true,alarm:null,roll:null,est:{lo:570,hi:650},shifts:[['주간','06:45','15:30'],['야간','15:30','24:10']],breaks:[['08:50','09:00'],['10:50','11:30'],['13:30','13:40'],['17:30','17:40'],['19:30','20:10'],['22:10','22:20']]};
+const st={lines:DEF.map(x=>({...x})),line:'l41',first:'',end:'',f:'end',at:0,fresh:true,alarm:null,roll:null,est:{lo:570,hi:650},gaps:[],shifts:[['주간','06:45','15:30'],['야간','15:30','24:10']],breaks:[['08:50','09:00'],['10:50','11:30'],['13:30','13:40'],['17:30','17:40'],['19:30','20:10'],['22:10','22:20']]};
 const workDay=()=>{const d=new Date(Date.now()-5*3600000);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const rollN=()=>st.roll&&st.roll.day===workDay()&&st.roll.line===st.line?st.roll.n:null;
 let uid=null,setRef=null,calcCol=null;
@@ -282,6 +301,7 @@ try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
   if(Array.isArray(s.names))st.names=s.names.map(String).slice(0,20);if(s.alarmDef===false)st.alarmDef=false;
   st.multi=typeof s.multi==='boolean'?s.multi:!!(st.names&&st.names.length);
   if(s.roll&&s.roll.n>0)st.roll=s.roll;
+  if(Array.isArray(s.gaps))st.gaps=s.gaps;
   if(Array.isArray(s.shifts)&&s.shifts.length===2)st.shifts=s.shifts;
   if(Array.isArray(s.breaks))st.breaks=s.breaks.filter(x=>Array.isArray(x)&&x.length===2);
   if(s.est&&+s.est.lo>0&&+s.est.hi>=+s.est.lo)st.est={lo:+s.est.lo,hi:+s.est.hi};
@@ -292,7 +312,7 @@ try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
   if(J(st.shifts)===J([['주간','08:00','17:00'],['야간','20:00','05:00']]))st.shifts=[['주간','06:45','15:30'],['야간','15:30','24:10']];
   if(J(st.breaks)===J([['10:00','10:10'],['12:00','13:00'],['15:00','15:10']]))st.breaks=[['08:50','09:00'],['10:50','11:30'],['13:30','13:40'],['17:30','17:40'],['19:30','20:10'],['22:10','22:20']];
   if(st.lines.length===1&&st.lines[0].id==='la'&&st.lines[0].name==='A라인'){st.lines=DEF.map(x=>({...x}));st.line='l41'}}
-const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
+const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,gaps:st.gaps,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
   if(setRef&&settingsReady){clearTimeout(keep.t);keep.t=setTimeout(syncSettings,700)}};
 let settingsReady=false;
 
@@ -314,6 +334,11 @@ function swapHint(c){
   const L=+st.end,P=+st.first;if(!(P<L))return null;
   const R=rollN()||st.est.hi;if(R<L)return null;
   const g=(R-L)+P;return g*cur().pitch<c.min/3?{g,min:g*cur().pitch,exact:!!rollN()}:null}
+const gapsNow=()=>(st.gaps||[]).filter(g=>g.day===workDay()&&g.line===st.line);
+function empties(L,n,R){ // 라인 차량 L 다음부터 n대(번호 기준) 사이에 끼는 공차 칸 수
+  const G=gapsNow();if(!G.length||n<=0)return 0;const m=new Map();
+  for(const g of G)for(let k=0;k<g.cycles;k++){let x=g.start+k*g.real;if(R&&x>R)x=((x-1)%R)+1;m.set(x,(m.get(x)||0)+g.empty)}
+  let c=0,x=L;for(let i=0;i<n;i++){x++;if(R&&x>R)x=1;c+=m.get(x)||0}return c}
 const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 function calc(){
   if(st.first===''||st.end==='')return null;
@@ -323,10 +348,12 @@ function calc(){
   else{const R=rollN();
     if(R&&R>=a){gap=(R-a)+b;wrap=true}
     else{const lo=Math.max(st.est.lo,a),hi=Math.max(st.est.hi,a),g1=(lo-a)+b,g2=(hi-a)+b;
-      const n=st.at||Date.now(),r1=runEnd(n,g1*p),r2=runEnd(n,g2*p);
-      return {est:true,lo,hi,gap:g1,gapHi:g2,p,min:g1*p,minHi:g2*p,wrap:true,eta:r1.end,etaHi:r2.end,paused:r1.paused,pausedHi:r2.paused,off:r1.off,offHi:r2.off}}}
-  const min=gap*p,rr=runEnd(st.at||Date.now(),min);
-  return {gap,p,min,wrap,eta:rr.end,paused:rr.paused,off:rr.off};
+      const e1=empties(a,g1,lo),e2=empties(a,g2,hi);
+      const n=st.at||Date.now(),r1=runEnd(n,(g1+e1)*p),r2=runEnd(n,(g2+e2)*p);
+      return {est:true,lo,hi,gap:g1,gapHi:g2,emp:e1,empHi:e2,p,min:(g1+e1)*p,minHi:(g2+e2)*p,wrap:true,eta:r1.end,etaHi:r2.end,paused:r1.paused,pausedHi:r2.paused,off:r1.off,offHi:r2.off}}}
+  const emp=empties(a,gap,wrap?rollN():(rollN()||null));
+  const min=(gap+emp)*p,rr=runEnd(st.at||Date.now(),min);
+  return {gap,emp,p,min,wrap,eta:rr.end,paused:rr.paused,off:rr.off};
 }
 function render(){
   const L=cur();
@@ -346,7 +373,7 @@ function render(){
   eta.style.color='';
   if(c&&c.est){
     eta.innerHTML=`${hm(c.eta)}<small>~${hm(c.etaHi)} 결품 추정</small>`;eta.classList.remove('off');
-    $('detail').innerHTML=`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b> = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}${c.offHi?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어갈 수 있어요</span>`:''}`;
+    $('detail').innerHTML=`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b>${c.empHi?` <span style="color:#6fb3ff;font-weight:700">+ 공차 ${c.emp}~${c.empHi}</span>`:''} = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}${c.offHi?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어갈 수 있어요</span>`:''}`;
     renderAlarm(c);
     $('almRow').insertAdjacentHTML('beforeend',`<button id="rollSet">오늘 마지막 번호 알면 입력</button>`);return}
   if(!c){eta.textContent='--:--';eta.classList.add('off');$('detail').textContent='넣은 서열과 라인 차량을 넣으면 바로 계산돼요'}
@@ -355,7 +382,7 @@ function render(){
     eta.innerHTML=`${hm(c.eta)}<small>결품${day}</small>`;eta.classList.remove('off');
     const ps=(c.paused?` <span style="color:var(--warn);white-space:nowrap">+ 휴식 ${c.paused}분</span>`:'')+(c.off?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어감 (라인 정지 ${dur(c.off)} 제외)</span>`:'');
     const bs=!st.manual&&st.at&&Date.now()-st.at>60000?` <span style="font-size:14px">· ${hm(st.at)} 입력 기준</span>`:'';
-    setH($('detail'),(c.wrap?`${esc(st.first)}→<b>${esc(rollN())}</b>→${esc(st.end)} · `:'')+`<b>${c.gap}대</b> × ${c.p} = <b>${dur(c.min)}</b>${ps}`+bs);
+    setH($('detail'),(c.wrap?`${esc(st.first)}→<b>${esc(rollN())}</b>→${esc(st.end)} · `:'')+(c.emp?`<b>${c.gap}대</b> <span style="color:#6fb3ff;font-weight:700;white-space:nowrap">+ 공차 ${c.emp}</span> = ${c.gap+c.emp}칸 × ${c.p} = <b>${dur(c.min)}</b>${ps}`:`<b>${c.gap}대</b> × ${c.p} = <b>${dur(c.min)}</b>${ps}`)+bs);
   }
   renderAlarm(c);
   {const h=c&&swapHint(c);if(h){$('almRow').insertAdjacentHTML('afterbegin',`<button id="swapB" style="background:var(--warn);color:#2a1600">순서가 바뀐 것 같아요 · 두 칸 바꾸기 (${h.g}대 ${dur(h.min)})</button>`)}}
@@ -391,7 +418,7 @@ let tt;
 function toast(t,u){$('toastT').textContent=t;$('toastU').classList.toggle('hide',!u);$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),u?5000:1800)}
 $('toastU').addEventListener('click',()=>{doUndo();$('toast').classList.remove('on')});
 
-const snap=()=>({first:st.first,end:st.end,f:st.f,at:st.at,manual:!!st.manual,line:st.line,lines:st.lines.map(x=>({...x})),roll:st.roll?{...st.roll}:null});
+const snap=()=>({first:st.first,end:st.end,f:st.f,at:st.at,manual:!!st.manual,line:st.line,lines:st.lines.map(x=>({...x})),roll:st.roll?{...st.roll}:null,gaps:(st.gaps||[]).map(g=>({...g}))});
 const getF=k=>k==='roll'?String(rollN()||''):st[k];
 const setF=(k,v)=>{if(k==='roll'){st.roll=v?{day:workDay(),line:st.line,n:+v}:null;keep()}else st[k]=v};
 const nextF=()=>{
@@ -438,7 +465,7 @@ $('nIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$
 $('ndlg').addEventListener('click',e=>{if(e.target.id==='ndlg')$('ndlg').classList.add('hide')});
 async function logHist(c,name){
   if(!c||c.late!==undefined)return;
-  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:Date.now(),base:st.at||Date.now(),line:cur().name,pitch:c.p,end:+st.end,first:+st.first,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),gap:c.gap,gapHi:c.gapHi||null,min:Math.round(c.min*10)/10,minHi:c.minHi?Math.round(c.minHi*10)/10:null,paused:c.paused||0,off:c.off||0,eta:Math.round(c.eta),etaHi:c.est?Math.round(c.etaHi):null,name:name||''};
+  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:Date.now(),base:st.at||Date.now(),line:cur().name,pitch:c.p,end:+st.end,first:+st.first,emp:c.emp||0,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),gap:c.gap,gapHi:c.gapHi||null,min:Math.round(c.min*10)/10,minHi:c.minHi?Math.round(c.minHi*10)/10:null,paused:c.paused||0,off:c.off||0,eta:Math.round(c.eta),etaHi:c.est?Math.round(c.etaHi):null,name:name||''};
   const t=hist[0];
   if(t&&t.end===h.end&&t.first===h.first&&t.line===h.line&&h.at-t.at<180000){if(name&&!t.name){t.name=name;if(histCol)try{await histCol.doc(t.id).set(t)}catch(e){}keep()}return}
   hist.unshift(h);hist=hist.slice(0,150);
@@ -449,7 +476,7 @@ async function confirmSave(name){
   const c=calc();if(!c||c.late!==undefined)return;
   if(nAlarm){unlockAudio();lockScreen()}
   st.alarmDef=nAlarm;if(name){st.names=[name,...(st.names||[]).filter(x=>x!==name)].slice(0,20)}keep();
-  const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,off:c.off||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
+  const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,emp:c.emp||0,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,off:c.off||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
   logHist(c,name);
   const old=name?saved.find(r=>r.name===name):saved.find(r=>!r.name&&r.line===rec.line);
   if(old)await removeRec(old.id);
@@ -472,7 +499,7 @@ function renderList(){
     const left=Math.round((r.eta-now)/60000);
     const cls=left<0?'gone':left<=10?'soon':'';
     const lt=left<0?'지남':left>=60?`${Math.floor(left/60)}시간 ${left%60}분 남음`:`${left}분 남음`;
-    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="5분 전 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
+    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.emp?' · 공차 '+esc(r.emp):''}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="5분 전 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
   }).join(''):'<li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li>';
 }
 $('list').addEventListener('click',async e=>{
@@ -504,13 +531,28 @@ $('pad').addEventListener('pointerdown',e=>{const x=e.target.closest('button');i
 $('pad').addEventListener('click',padKey);
 $('fFirst').addEventListener('click',()=>{st.f='first';st.fresh=true;render()});
 $('fEnd').addEventListener('click',()=>{st.f='end';st.fresh=true;render()});
-$('lines').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ed)return openEd();if(b.dataset.l===st.line)return;pushIn();st.line=b.dataset.l;keep();render()});
+$('lines').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ed)return openEd();if(b.dataset.l===st.line)return;pushIn();st.line=b.dataset.l;keep();render();renderGaps()});
 
 let draft=[];
 const rowH=x=>`<div class="lrow" data-id="${esc(x.id)}"><input type="text" value="${esc(x.name)}" maxlength="20" aria-label="라인 이름"><input type="number" inputmode="decimal" step="0.01" min="0.01" value="${esc(x.pitch)}" aria-label="피치"><button class="rm" aria-label="삭제">삭제</button></div>`;
 function openEd(){draft=st.lines.map(x=>({...x}));$('lrows').innerHTML=draft.map(rowH).join('');$('dlg').classList.remove('hide')}
 function readRows(){return [...$('lrows').children].map(r=>({id:r.dataset.id,name:r.children[0].value.trim(),pitch:parseFloat(r.children[1].value)}))}
 $('pitchBtn').addEventListener('click',openEd);
+function gapDesc(g){const R=rollN();let e=g.start+g.real*g.cycles-1;if(R&&e>R)e-=R;return `<b>${esc(g.start)}~${esc(e)}번</b> 실차 ${esc(g.real)} : 공차 ${esc(g.empty)} × ${esc(g.cycles)}회 <span style="color:var(--mute)">(공차 ${g.empty*g.cycles}칸)</span>`}
+function renderGaps(){const G=gapsNow();$('gList').innerHTML=G.length?G.map(g=>`<div class="grow"><span>${gapDesc(g)}</span><button class="del" data-id="${esc(g.id)}">삭제</button></div>`).join(''):'<div class="empty" style="padding:8px">등록된 공차 운영이 없어요</div>';
+  const b=$('gapBtn');b.textContent=G.length?`공차 ${G.length}`:'공차';b.style.color=G.length?'#6fb3ff':'var(--mute)'}
+function parseGaps(t){const out=[];t=t.replace(/[：]/g,':');
+  for(const m of t.matchAll(/(\d+)\s*번?\s*부터\s*실차\s*(\d+)\s*:\s*공차\s*(\d+)[^\d]{0,12}?(\d+)\s*회/g))out.push({start:+m[1],real:+m[2],empty:+m[3],cycles:+m[4]});
+  for(const m of t.matchAll(/(\d+)\s*,\s*\d+\s*공차\s*\d+\s*\(\s*(\d+)\s*:\s*(\d+)\s*\)[^\d]{0,6}(\d+)\s*회/g))out.push({start:+m[1],real:+m[2],empty:+m[3],cycles:+m[4]});
+  return out.filter(g=>g.start>0&&g.real>0&&g.empty>0&&g.cycles>0&&g.cycles<1000)}
+function addGaps(list){pushIn();for(const g of list){st.gaps=(st.gaps||[]).filter(x=>!(x.day===workDay()&&x.line===st.line&&x.start===g.start));st.gaps.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),line:st.line,day:workDay(),...g})}
+  st.gaps=st.gaps.filter(x=>x.day===workDay());keep();renderGaps();render()}
+$('gapBtn').addEventListener('click',()=>{renderGaps();$('gdlg').classList.remove('hide')});
+$('gRead').addEventListener('click',()=>{const L=parseGaps($('gPaste').value);if(!L.length)return toast('공지에서 "○번부터 실차 ○:공차 ○ ○회"를 못 찾았어요');addGaps(L);$('gPaste').value='';toast(`공차 운영 ${L.length}개 등록했어요`)});
+$('gAdd').addEventListener('click',()=>{const g={start:+$('gS').value,real:+$('gR').value,empty:+$('gE').value,cycles:+$('gC').value};if(!(g.start>0&&g.real>0&&g.empty>0&&g.cycles>0))return toast('네 칸을 모두 넣어 주세요');addGaps([g]);$('gS').value='';$('gC').value='';toast('공차 운영을 추가했어요')});
+$('gList').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;pushIn();st.gaps=st.gaps.filter(x=>x.id!==b.dataset.id);keep();renderGaps();render();toast('삭제했어요')});
+$('gOk').addEventListener('click',()=>$('gdlg').classList.add('hide'));
+$('gdlg').addEventListener('click',e=>{if(e.target.id==='gdlg')$('gdlg').classList.add('hide')});
 $('baseBtn').addEventListener('click',()=>{$('bIn').value=hm(st.manual?st.at:Date.now());$('bdlg').classList.remove('hide')});
 $('bQuick').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;$('bIn').value=hm(Date.now()-b.dataset.m*6e4)});
 function setBase(t){const [h,m]=t.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d.getTime()>Date.now()+5*6e4)d.setDate(d.getDate()-1);pushIn();st.at=d.getTime();st.manual=true;$('bdlg').classList.add('hide');render();toast(`${hm(st.at)} 기준으로 계산해요`)}
@@ -530,7 +572,7 @@ $('dlgOk').addEventListener('click',()=>{
   pushIn();st.lines=rows.map(x=>({id:x.id,name:x.name.slice(0,20),pitch:Math.round(x.pitch*100)/100}));
   cur();keep();syncSettings();$('dlg').classList.add('hide');toast('라인 설정을 저장했어요');render();
 });
-const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
+const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,gaps:st.gaps||[],est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
 let syncing=false,syncAgain=false;
 async function syncSettings(){if(!setRef)return;if(syncing){syncAgain=true;return}syncing=true;try{await setRef.set(setPack())}catch(e){}syncing=false;if(syncAgain){syncAgain=false;syncSettings()}}
 function renderHist(){
@@ -539,7 +581,7 @@ function renderHist(){
   for(const h of hist){const d=new Date(h.at);d.setHours(0,0,0,0);const k=d.getTime()===today.getTime()?'오늘':d.getTime()===today.getTime()-864e5?'어제':`${d.getMonth()+1}월 ${d.getDate()}일`;
     if(k!==last){out+=`<div class="day">${k}</div>`;last=k}
     const g=h.gapHi?`${h.gap}~${h.gapHi}`:h.gap,m=h.minHi?`${dur(h.min)}~${dur(h.minHi)}`:dur(h.min);
-    out+=`<button class="hc" data-id="${esc(h.id)}"><div class="f">${h.name?esc(h.name)+' <span>· </span>':''}${esc(h.end)} <span>−</span> ${esc(h.first)}${h.roll?` <span>(마지막 ${esc(h.roll)})</span>`:''}</div><div class="e">${esc(hm(h.eta))}${h.etaHi?`<small>~${esc(hm(h.etaHi))}</small>`:''}</div><div class="f" style="font-size:15px;font-weight:600">= ${esc(g)}대 <span>×</span> ${esc(h.pitch)} <span>=</span> ${esc(m)}${h.paused?` <span style="color:var(--warn);white-space:nowrap">+휴식 ${esc(h.paused)}분</span>`:''}</div><div class="w">${esc(h.line)} · ${esc(hm(h.base))} 기준 · ${esc(hm(h.at))} 계산</div></button>`}
+    out+=`<button class="hc" data-id="${esc(h.id)}"><div class="f">${h.name?esc(h.name)+' <span>· </span>':''}${esc(h.end)} <span>−</span> ${esc(h.first)}${h.roll?` <span>(마지막 ${esc(h.roll)})</span>`:''}</div><div class="e">${esc(hm(h.eta))}${h.etaHi?`<small>~${esc(hm(h.etaHi))}</small>`:''}</div><div class="f" style="font-size:15px;font-weight:600">= ${esc(g)}대${h.emp?` <span style="color:#6fb3ff">+공차 ${esc(h.emp)}</span>`:''} <span>×</span> ${esc(h.pitch)} <span>=</span> ${esc(m)}${h.paused?` <span style="color:var(--warn);white-space:nowrap">+휴식 ${esc(h.paused)}분</span>`:''}</div><div class="w">${esc(h.line)} · ${esc(hm(h.base))} 기준 · ${esc(hm(h.at))} 계산</div></button>`}
   L.innerHTML=out;
 }
 $('histBtn').addEventListener('click',()=>{renderHist();$('hv').classList.remove('hide')});
@@ -596,7 +638,7 @@ $('shareCfg').addEventListener('click',async()=>{
   const url=location.origin+location.pathname+'#cfg='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d)))));
   try{await navigator.clipboard.writeText(url);toast('링크를 복사했어요. 카톡에 붙여넣기 하세요')}
   catch(e){try{if(navigator.share){await navigator.share({title:'서열 타이머 설정',url});return}}catch(_){}prompt('이 링크를 복사하세요',url)}});
-renderMulti();
+renderMulti();renderGaps();
 render();renderList();renderShift();renderBrk();
 setInterval(()=>{tick();render();renderList();renderShift();renderBrk()},5000);
 setInterval(tick,1000);
