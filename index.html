@@ -298,12 +298,16 @@ let settingsReady=false;
 
 const tmM=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
 function brkIv(t0){const d=new Date(t0);d.setHours(0,0,0,0);const out=[];
-  for(let k=-1;k<=2;k++){const base=d.getTime()+k*864e5;for(const [a,b] of st.breaks){let A=tmM(a),B=tmM(b);if(B<=A)B+=1440;out.push([base+A*6e4,base+B*6e4])}}
+  for(let k=-1;k<=3;k++){const base=d.getTime()+k*864e5;for(const [a,b] of st.breaks){let A=tmM(a),B=tmM(b);if(B<=A)B+=1440;out.push([base+A*6e4,base+B*6e4,0])}}
+  // 근무 시간 밖(퇴근~다음 조 출근)은 라인 정지
+  const w=[];for(let k=-1;k<=3;k++){const base=d.getTime()+k*864e5;for(const [,a,b] of st.shifts){let A=tmM(a),B=tmM(b);if(B<=A)B+=1440;w.push([base+A*6e4,base+B*6e4])}}
+  w.sort((x,y)=>x[0]-y[0]);const m=[];for(const x of w){const l=m[m.length-1];if(l&&x[0]<=l[1])l[1]=Math.max(l[1],x[1]);else m.push([...x])}
+  for(let i=0;i+1<m.length;i++)if(m[i+1][0]>m[i][1])out.push([m[i][1],m[i+1][0],1]);
   return out.sort((x,y)=>x[0]-y[0])}
-function runEnd(t0,mins){let t=t0,left=mins*6e4,paused=0;
-  for(const [s0,e0] of brkIv(t0)){if(e0<=t)continue;if(s0<=t){paused+=e0-t;t=e0;continue}
-    if(t+left<=s0)break;left-=s0-t;paused+=e0-s0;t=e0}
-  return {end:t+left,paused:Math.round(paused/6e4)}}
+function runEnd(t0,mins){let t=t0,left=mins*6e4,paused=0,off=0;
+  for(const [s0,e0,o] of brkIv(t0)){if(e0<=t)continue;if(s0<=t){if(o)off+=e0-t;else paused+=e0-t;t=e0;continue}
+    if(t+left<=s0)break;left-=s0-t;if(o)off+=e0-s0;else paused+=e0-s0;t=e0}
+  return {end:t+left,paused:Math.round(paused/6e4),off:Math.round(off/6e4)}}
 const cur=()=>st.lines.find(x=>x.id===st.line)||(st.line=st.lines[0].id,st.lines[0]);
 function swapHint(c){
   if(!c||c.est||c.late!==undefined||c.min<240)return null;
@@ -320,9 +324,9 @@ function calc(){
     if(R&&R>=a){gap=(R-a)+b;wrap=true}
     else{const lo=Math.max(st.est.lo,a),hi=Math.max(st.est.hi,a),g1=(lo-a)+b,g2=(hi-a)+b;
       const n=st.at||Date.now(),r1=runEnd(n,g1*p),r2=runEnd(n,g2*p);
-      return {est:true,lo,hi,gap:g1,gapHi:g2,p,min:g1*p,minHi:g2*p,wrap:true,eta:r1.end,etaHi:r2.end,paused:r1.paused,pausedHi:r2.paused}}}
+      return {est:true,lo,hi,gap:g1,gapHi:g2,p,min:g1*p,minHi:g2*p,wrap:true,eta:r1.end,etaHi:r2.end,paused:r1.paused,pausedHi:r2.paused,off:r1.off,offHi:r2.off}}}
   const min=gap*p,rr=runEnd(st.at||Date.now(),min);
-  return {gap,p,min,wrap,eta:rr.end,paused:rr.paused};
+  return {gap,p,min,wrap,eta:rr.end,paused:rr.paused,off:rr.off};
 }
 function render(){
   const L=cur();
@@ -342,14 +346,14 @@ function render(){
   eta.style.color='';
   if(c&&c.est){
     eta.innerHTML=`${hm(c.eta)}<small>~${hm(c.etaHi)} 결품 추정</small>`;eta.classList.remove('off');
-    $('detail').innerHTML=`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b> = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}`;
+    $('detail').innerHTML=`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b> = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}${c.offHi?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어갈 수 있어요</span>`:''}`;
     renderAlarm(c);
     $('almRow').insertAdjacentHTML('beforeend',`<button id="rollSet">오늘 마지막 번호 알면 입력</button>`);return}
   if(!c){eta.textContent='--:--';eta.classList.add('off');$('detail').textContent='넣은 서열과 라인 차량을 넣으면 바로 계산돼요'}
   else{
     const day=new Date(c.eta).getDate()!==new Date().getDate()?' (내일)':'';
     eta.innerHTML=`${hm(c.eta)}<small>결품${day}</small>`;eta.classList.remove('off');
-    const ps=c.paused?` <span style="color:var(--warn)">+ 휴식 ${c.paused}분</span>`:'';
+    const ps=(c.paused?` <span style="color:var(--warn);white-space:nowrap">+ 휴식 ${c.paused}분</span>`:'')+(c.off?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어감 (라인 정지 ${dur(c.off)} 제외)</span>`:'');
     const bs=!st.manual&&st.at&&Date.now()-st.at>60000?` <span style="font-size:14px">· ${hm(st.at)} 입력 기준</span>`:'';
     setH($('detail'),(c.wrap?`${esc(st.first)}→<b>${esc(rollN())}</b>→${esc(st.end)} · `:'')+`<b>${c.gap}대</b> × ${c.p} = <b>${dur(c.min)}</b>${ps}`+bs);
   }
@@ -434,7 +438,7 @@ $('nIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$
 $('ndlg').addEventListener('click',e=>{if(e.target.id==='ndlg')$('ndlg').classList.add('hide')});
 async function logHist(c,name){
   if(!c||c.late!==undefined)return;
-  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:Date.now(),base:st.at||Date.now(),line:cur().name,pitch:c.p,end:+st.end,first:+st.first,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),gap:c.gap,gapHi:c.gapHi||null,min:Math.round(c.min*10)/10,minHi:c.minHi?Math.round(c.minHi*10)/10:null,paused:c.paused||0,eta:Math.round(c.eta),etaHi:c.est?Math.round(c.etaHi):null,name:name||''};
+  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:Date.now(),base:st.at||Date.now(),line:cur().name,pitch:c.p,end:+st.end,first:+st.first,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),gap:c.gap,gapHi:c.gapHi||null,min:Math.round(c.min*10)/10,minHi:c.minHi?Math.round(c.minHi*10)/10:null,paused:c.paused||0,off:c.off||0,eta:Math.round(c.eta),etaHi:c.est?Math.round(c.etaHi):null,name:name||''};
   const t=hist[0];
   if(t&&t.end===h.end&&t.first===h.first&&t.line===h.line&&h.at-t.at<180000){if(name&&!t.name){t.name=name;if(histCol)try{await histCol.doc(t.id).set(t)}catch(e){}keep()}return}
   hist.unshift(h);hist=hist.slice(0,150);
@@ -445,7 +449,7 @@ async function confirmSave(name){
   const c=calc();if(!c||c.late!==undefined)return;
   if(nAlarm){unlockAudio();lockScreen()}
   st.alarmDef=nAlarm;if(name){st.names=[name,...(st.names||[]).filter(x=>x!==name)].slice(0,20)}keep();
-  const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
+  const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,off:c.off||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
   logHist(c,name);
   const old=name?saved.find(r=>r.name===name):saved.find(r=>!r.name&&r.line===rec.line);
   if(old)await removeRec(old.id);
@@ -468,7 +472,7 @@ function renderList(){
     const left=Math.round((r.eta-now)/60000);
     const cls=left<0?'gone':left<=10?'soon':'';
     const lt=left<0?'지남':left>=60?`${Math.floor(left/60)}시간 ${left%60}분 남음`:`${left}분 남음`;
-    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="5분 전 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
+    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="5분 전 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
   }).join(''):'<li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li>';
 }
 $('list').addEventListener('click',async e=>{
