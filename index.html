@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="서열 타이머">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>서열 타이머</title>
+<style>
+/* VOICE: 현장에서 한 손으로 두드리는 계기판 — 숫자만 크게
+   IDEA: 라인 옆 서열 결품 시각판
+   PICTURE: 맨 위 큰 결품 시각, 라인 선택, 두 입력칸, 큰 숫자 키패드
+   COLOUR and TYPE: 짙은 남흑 바탕, 청록 강조(쓰던 계산기 색), 알람은 주황·빨강 / Pretendard 숫자
+   LAYOUT: 세로 한 칼럼, 계산은 한 화면, 저장 목록은 아래로 */
+:root{color-scheme:dark;--bg:#14171c;--panel:#1f242b;--key:#2a3038;--ink:#f2f4f6;--mute:#8b949e;--acc:#19c3c9;--acc-ink:#04282a;--warn:#ff9f43;--bad:#ff5a4f}
+:root[data-theme=light]{color-scheme:light;--bg:#eef1f4;--panel:#fff;--key:#e1e6eb;--ink:#14171c;--mute:#5b6570;--acc:#0a9aa0;--acc-ink:#fff;--warn:#d9730d;--bad:#d4382c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;user-select:none;-webkit-user-select:none}
+button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:7px;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom))}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="tabs" id="tabs"><button data-v="calc" aria-current="true">계산</button><button data-v="board" aria-current="false">현황 <span class="badge hide" id="badge"></span></button></nav>
+
+<style>
+.lines{display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:16px;overflow-x:auto;scrollbar-width:none}
+.lines button{flex:1 0 auto;min-height:40px;padding:0 14px;border-radius:12px;background:transparent;font-weight:800;font-size:18px;color:var(--mute);white-space:nowrap}
+.lines .ed{flex:0 0 auto;font-size:15px;color:var(--acc)}
+.lines button small{font-weight:600;font-size:13px;margin-left:6px}
+.lines button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.res{background:var(--panel);border-radius:18px;padding:10px 16px 12px;display:grid;gap:2px}
+.res .top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);gap:8px}
+.pill{background:var(--key);border-radius:14px;padding:6px 12px;min-height:36px;font-weight:700;color:var(--acc);font-size:14px}
+.big{font-size:clamp(42px,13.5vw,58px);font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--acc);display:flex;align-items:baseline;gap:10px}
+.big small{font-size:16px;font-weight:700;color:var(--mute);letter-spacing:0}
+.big.off{color:var(--mute);opacity:.5}
+.sub{font-size:16px;color:var(--mute)}
+.sub b{color:var(--ink)}
+.alm{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.alm button,.alm a.b{min-height:44px;border-radius:12px;background:var(--key);padding:0 14px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.alm .on{background:var(--warn);color:#2a1600}
+.alm svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}
+.alm .note{font-size:13px;color:var(--mute);flex-basis:100%}
+</style>
+
+<div id="vCalc" class="view"><div class="lines" id="lines"></div>
+<style>
+.strip{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px}
+.strip button{background:var(--panel);border-radius:14px;min-height:48px;padding:6px 12px;text-align:left;display:grid;line-height:1.25}
+.strip small{font-size:12px;color:var(--mute);font-weight:600}
+.strip b{font-size:16px}
+#brkBtn b{color:var(--acc)}
+.brow{display:grid;grid-template-columns:1fr auto 1fr 44px;gap:6px;align-items:center}
+.brow input{min-height:44px;font-size:16px}
+.brow .rm{min-height:44px;border-radius:12px;background:var(--key);color:var(--mute);font-size:13px}
+.stars{font-size:26px;letter-spacing:2px;color:var(--warn)}
+.luck p{margin:0;font-size:18px;line-height:1.5}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+.kv span:nth-child(odd){color:var(--mute)}
+.tm{display:grid;grid-template-columns:52px 1fr auto 1fr;gap:6px;align-items:center}
+.tm input{min-height:46px;font-size:17px}
+</style>
+
+<section class="res" aria-live="polite">
+  <div class="top"><button class="pill" id="baseBtn" style="color:var(--ink);font-weight:600">지금 <b id="now">--:--</b> 기준 · 바꾸기</button><button class="pill" id="histBtn" aria-label="계산 기록" style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>기록</button></div>
+  <div class="big off" id="eta">--:--</div>
+  <div class="sub" id="detail">넣은 서열과 라인 차량을 넣으면 바로 계산돼요</div>
+  <div class="alm" id="almRow"></div>
+</section>
+
+<style>
+.fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.fld.rl .l{color:var(--warn)}
+.fld .h{font-size:12px;color:var(--mute)}
+.fld.fresh .v:not(:empty){background:color-mix(in srgb,var(--acc) 30%,transparent);border-radius:6px;padding:0 4px;margin-left:-4px}
+.fld.fresh .v::after{display:none!important}
+.fld{background:var(--panel);border:2px solid transparent;border-radius:16px;padding:5px 10px;text-align:left;display:grid;gap:0;min-height:64px}
+.fld[aria-pressed=true]{border-color:var(--acc)}
+.fld .l{font-size:13px;color:var(--mute);font-weight:600}
+.fld .v{font-size:28px;font-weight:800;line-height:1.15}
+.fld .v:empty::before{content:"—";color:var(--mute);opacity:.5}
+.fld[aria-pressed=true] .v::after{content:"";display:inline-block;width:2px;height:26px;background:var(--acc);margin-left:3px;vertical-align:-3px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.pad button{background:var(--key);border-radius:14px;font-size:27px;font-weight:600;min-height:54px}
+.pad button:active,.pad button.pr{filter:brightness(1.35)}
+.pad .fn{font-size:18px;font-weight:700;color:var(--acc)}
+.pad .go{background:var(--acc);color:var(--acc-ink);font-size:19px;font-weight:800}
+.pad button:disabled{opacity:.35}
+</style>
+<div id="ask" style="font-size:17px;font-weight:800;padding:2px 4px;display:flex;justify-content:space-between;align-items:baseline;gap:8px"></div>
+<div class="fields">
+  <button class="fld" id="fEnd" aria-pressed="true"><span class="l">① 넣은 서열</span><span class="v" id="vEnd"></span><span class="h">제품 마지막 번호</span></button>
+  <button class="fld" id="fFirst" aria-pressed="false"><span class="l">② 라인 차량</span><span class="v" id="vFirst"></span><span class="h">지금 공정 차량</span></button>
+  <button class="fld rl" id="fRoll" aria-pressed="false"><span class="l">③ 마지막 번호</span><span class="v" id="vRoll"></span><span class="h" id="hRoll">번호 돌 때만</span></button>
+</div>
+<div class="pad" id="pad">
+  <button>7</button><button>8</button><button>9</button>
+  <button>4</button><button>5</button><button>6</button>
+  <button>1</button><button>2</button><button>3</button>
+  <button class="fn" data-k="C" aria-label="모두 지우기">C</button><button>0</button><button class="fn" data-k="del" aria-label="한 자리 지우기">⌫</button>
+  <button class="fn" data-k="undo" id="undoBtn">되돌리기</button><button class="fn" data-k="next">다음</button><button class="go" data-k="save">저장</button>
+</div></div>
+<div id="vBoard" class="view hide">
+<button id="nextBar" class="hide" style="background:var(--panel);border-radius:14px;min-height:46px;padding:6px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px;border-left:5px solid var(--acc)"></button>
+<div class="strip">
+  <button id="shiftBtn"><small id="shiftL">퇴근까지</small><b id="shiftT">—</b></button>
+  <button id="brkBtn"><small id="brkL">다음 휴식</small><b id="brkT">—</b></button>
+</div>
+<section class="saved">
+  <h2><span>결품 현황 <span id="dbState" style="font-weight:500;font-size:12px"></span></span><button id="clrPast" class="hide" style="background:transparent;color:var(--mute);font-size:14px;min-height:32px">지난 것 정리</button></h2>
+  <ol id="list"><li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li></ol>
+</section>
+<button class="tg" id="multiTg" aria-pressed="false" style="text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center"><span>여러 제품 관리 (저장할 때 제품 이름 묻기)</span><b id="multiV">꺼짐</b></button>
+<div class="sets">
+  <button id="pitchBtn">라인·피치</button>
+  <button id="rollBtn">마지막 번호 범위</button>
+  <button id="setShift">근무·휴식 시간</button>
+</div>
+<button class="tg" id="shareCfg" aria-pressed="false">내 설정 공유 링크 복사 (같은 라인 동료용)</button>
+<p class="sub" style="font-size:13px;margin:0 4px">라인·피치·휴식 시간만 담겨요. 계산 기록은 담기지 않아요.</p>
+</div>
+<style>
+.view{display:flex;flex-direction:column;gap:8px}
+.sets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sets button{background:var(--panel);border-radius:12px;min-height:48px;font-size:14px;font-weight:700;color:var(--mute)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--panel);border-radius:14px;padding:4px}
+.tabs button{min-height:36px;border-radius:10px;background:transparent;font-size:16px;font-weight:800;color:var(--mute);display:flex;justify-content:center;align-items:center;gap:6px}
+.tabs button[aria-current=true]{background:var(--key);color:var(--ink)}
+.badge{min-width:22px;height:22px;border-radius:11px;background:var(--acc);color:var(--acc-ink);font-size:13px;display:inline-grid;place-items:center;padding:0 6px}
+.badge.red{background:var(--bad);color:#fff}
+
+</style>
+
+
+<style>
+.saved{background:var(--panel);border-radius:16px;padding:10px 12px;margin-top:4px}
+.saved h2{font-size:15px;margin:2px 2px 8px;display:flex;justify-content:space-between;color:var(--mute);font-weight:700}
+.saved ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:2px 10px;align-items:center;background:var(--bg);border-radius:12px;padding:8px 4px 8px 12px;border-left:5px solid var(--acc)}
+.it.soon{border-left-color:var(--bad)}.it.soon .left{color:var(--bad)}
+.it.gone{opacity:.5;border-left-color:var(--key)}
+.it .nm{font-size:15px;font-weight:700;color:var(--mute);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .t{font-size:26px;font-weight:800;line-height:1.1}
+.it .t small{font-size:15px;color:var(--mute);margin-left:2px}
+.it .left{font-size:16px;font-weight:800;color:var(--ink)}
+.bell{min-height:44px;min-width:44px;border-radius:10px;background:var(--key);color:var(--mute);display:grid;place-items:center}
+.bell svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2}
+.bell.on{background:var(--warn);color:#2a1600}
+.chip{min-height:44px;padding:6px 14px;border-radius:22px;background:var(--key);font-weight:700;font-size:16px}
+.tg{min-height:46px;border-radius:12px;background:var(--key);font-weight:700;font-size:16px;color:var(--mute)}
+.tg[aria-pressed=true]{background:var(--warn);color:#2a1600}
+.it .m{font-size:14px;color:var(--mute)}
+.it .m b{color:var(--ink);font-weight:700}
+.it .x{min-height:44px;min-width:44px;border-radius:10px;background:transparent;color:var(--mute);font-size:14px}
+.it .load{text-align:left;background:transparent;padding:0;display:grid}
+.empty{color:var(--mute);font-size:14px;text-align:center;padding:12px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:24px;font-size:15px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:8;max-width:92vw}
+.toast.on{opacity:1;pointer-events:auto}
+.toast button{white-space:nowrap;background:var(--acc);color:var(--acc-ink);border-radius:18px;min-height:36px;padding:0 12px;font-weight:800}
+</style>
+
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:9}
+.dlg>div{background:var(--panel);border-radius:18px;padding:18px;width:100%;max-width:340px;display:grid;gap:12px}
+.dlg h3{margin:0;font-size:19px}
+.dlg input{width:100%;min-height:50px;font:inherit;font-size:22px;padding:8px 12px;border-radius:12px;border:2px solid var(--key);background:var(--bg);color:var(--ink)}
+.dlg .ok{background:var(--acc);color:var(--acc-ink);border-radius:12px;min-height:48px;font-weight:800;font-size:17px}
+.dlg>div{max-height:86vh;overflow:auto}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 96px 48px;gap:6px;align-items:center}
+.lrow input{min-height:48px;font-size:18px}
+.lrow .rm{min-height:48px;border-radius:12px;background:var(--key);color:var(--mute);font-size:14px}
+.lhead{display:grid;grid-template-columns:minmax(0,1fr) 96px 48px;gap:6px;font-size:13px;color:var(--mute)}
+.add{background:var(--key);border-radius:12px;min-height:46px;font-weight:700;color:var(--acc)}
+.ring{position:fixed;inset:0;background:var(--bad);color:#fff;display:grid;place-items:center;text-align:center;z-index:10;padding:24px;animation:fl 1s infinite}
+@keyframes fl{50%{background:#a8201a}}
+.ring h3{font-size:30px;margin:0 0 6px}
+.ring .t{font-size:84px;font-weight:800;line-height:1}
+.ring p{font-size:18px;margin:8px 0 24px}
+.ring button{background:#fff;color:#a8201a;border-radius:16px;min-height:60px;padding:0 40px;font-size:22px;font-weight:800}
+</style>
+<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div>
+  <h3 id="dlgT">라인·피치 설정</h3>
+  <div class="lhead"><span>라인 이름</span><span>피치(분/대)</span><span></span></div>
+  <div id="lrows" style="display:grid;gap:6px"></div>
+  <button class="add" id="lAdd">+ 라인 추가</button>
+  <button class="ok" id="dlgOk">저장</button>
+</div></div>
+<div class="dlg hide" id="rdlg" role="dialog" aria-modal="true" aria-labelledby="rT"><div>
+  <h3 id="rT">마지막 번호 추정 범위</h3>
+  <p style="margin:0;color:var(--mute);font-size:15px">번호가 이 번호까지 간 다음 1번부터 다시 시작해요. 날마다 달라서 오늘 것을 넣어 주세요. 새벽 5시에 초기화돼요.</p>
+  <input type="number" inputmode="numeric" id="rollIn" placeholder="모르면 비워 두세요" aria-label="오늘 마지막 번호">
+  <p style="margin:4px 0 0;color:var(--mute);font-size:15px">모를 때 쓰는 평소 범위</p>
+  <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center"><input type="number" inputmode="numeric" id="estLo" aria-label="최소"><span>~</span><input type="number" inputmode="numeric" id="estHi" aria-label="최대"></div>
+  <button class="ok" id="rollOk">저장</button>
+</div></div>
+<div class="dlg hide" id="sdlg" role="dialog" aria-modal="true" aria-labelledby="sT"><div>
+  <h3 id="sT">근무·휴식 시간</h3>
+  <div class="tm"><b>주간</b><input type="time" id="s1a"><span>~</span><input type="time" id="s1b"></div>
+  <div class="tm"><b>야간</b><input type="time" id="s2a"><span>~</span><input type="time" id="s2b"></div>
+  <h3 style="font-size:17px;margin-top:6px">휴식·식사 (라인 정지)</h3>
+  <div id="brows" style="display:grid;gap:6px"></div>
+  <button class="add" id="bAdd">+ 휴식 추가</button>
+  <button class="ok" id="sOk">저장</button>
+</div></div>
+<div class="dlg hide" id="ndlg" role="dialog" aria-modal="true" aria-labelledby="nT"><div>
+  <h3 id="nT">어떤 제품인가요? <span id="nEta" style="color:var(--acc)"></span></h3>
+  <div id="nChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input type="text" id="nIn" maxlength="20" placeholder="새 이름 (예: 리튬, VL2)"><button class="ok" id="nOk" style="padding:0 16px">저장</button></div>
+  <button class="tg" id="nAl" aria-pressed="true">5분 전 알람 켜기</button>
+  <button id="nSkip" style="background:transparent;color:var(--mute);min-height:40px">이름 없이 저장</button>
+</div></div>
+<div class="dlg hide" id="bdlg" role="dialog" aria-modal="true" aria-labelledby="bT"><div>
+  <h3 id="bT">언제 기준으로 계산할까요?</h3>
+  <p style="margin:0;color:var(--mute);font-size:15px">아까 확인한 번호면 그때 시각으로 바꿔 주세요.</p>
+  <input type="time" id="bIn" aria-label="기준 시각" style="font-size:26px;text-align:center">
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px" id="bQuick"><button class="chip" data-m="5">-5분</button><button class="chip" data-m="10">-10분</button><button class="chip" data-m="15">-15분</button><button class="chip" data-m="30">-30분</button></div>
+  <button class="ok" id="bOk">이 시각으로 계산</button>
+  <button class="tg" id="bNow" aria-pressed="false">지금 시각으로 되돌리기</button>
+</div></div>
+<style>
+.hv{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+.hv .hd{position:sticky;top:-10px;background:var(--bg);display:flex;align-items:center;gap:8px;padding:6px 0 10px;z-index:1}
+.hv .hd h3{flex:1;margin:0;font-size:20px}
+.hv .bk{min-height:44px;min-width:44px;border-radius:12px;background:var(--panel);font-size:22px}
+.hv .day{color:var(--mute);font-size:14px;font-weight:700;margin:12px 4px 6px}
+.hc{width:100%;text-align:left;background:var(--panel);border-radius:14px;padding:10px 14px;margin-bottom:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.hc .f{font-size:17px;font-weight:700}
+.hc .f span{color:var(--mute);font-weight:500}
+.hc .w{font-size:13px;color:var(--mute);grid-column:1/3}
+.hc .e{font-size:26px;font-weight:800;color:var(--acc);grid-row:1/3;grid-column:2}
+.hc .e small{display:block;font-size:12px;color:var(--mute);font-weight:600;text-align:right}
+</style>
+<div class="hv hide" id="hv" role="dialog" aria-modal="true" aria-labelledby="hvT">
+  <div class="hd"><button class="bk" id="hvBack" aria-label="닫기">←</button><h3 id="hvT">계산 기록</h3><button class="pill" id="hvClr">전체 삭제</button></div>
+  <div id="hvList"></div>
+</div>
+<div class="dlg hide" id="cfgDlg" role="dialog" aria-modal="true" aria-labelledby="cfgT"><div>
+  <h3 id="cfgT">공유받은 설정을 가져올까요?</h3>
+  <p id="cfgMsg" style="margin:0;font-size:16px"></p>
+  <p style="margin:0;color:var(--mute);font-size:14px">지금 폰의 라인·피치·근무·휴식 설정이 바뀌어요. 계산 기록은 그대로예요.</p>
+  <button class="ok" id="cfgOk">가져오기</button>
+  <button class="tg" id="cfgNo" aria-pressed="false">취소</button>
+</div></div>
+<div class="ring hide" id="ring" role="alertdialog" aria-labelledby="ringT"><div>
+  <h3 id="ringT">결품 5분 전</h3><div class="t" id="ringEta"></div><p id="ringMsg"></p>
+  <button id="ringOk">확인</button>
+</div></div>
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastU" class="hide">되돌리기</button></div>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const hm=d=>{d=new Date(d);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const dur=m=>{const r=Math.round(m),h=Math.floor(r/60),mm=r%60;return h?`${h}시간 ${mm}분`:`${mm}분`};
+const LEAD=5;
+
+const DEF=[{id:'la',name:'A라인',pitch:1.5}];
+const st={lines:DEF.map(x=>({...x})),line:'la',first:'',end:'',f:'end',at:0,fresh:true,alarm:null,roll:null,est:{lo:570,hi:650},shifts:[['주간','08:00','17:00'],['야간','20:00','05:00']],breaks:[['10:00','10:10'],['12:00','13:00'],['15:00','15:10']]};
+const workDay=()=>{const d=new Date(Date.now()-5*3600000);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const rollN=()=>st.roll&&st.roll.day===workDay()&&st.roll.line===st.line?st.roll.n:null;
+let uid=null,setRef=null,calcCol=null;
+let hist=[],histCol=null,saved=[],db=null,undo=[],audio=null,ringing=null,wake=null;
+try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
+  if(Array.isArray(s.lines)&&s.lines.length)st.lines=s.lines.filter(x=>x&&x.id&&+x.pitch>0).map(x=>({id:String(x.id),name:String(x.name||'라인').slice(0,20),pitch:+x.pitch}));
+  else if(s.pitch){if(+s.pitch[41]>0)st.lines[0].pitch=+s.pitch[41];if(+s.pitch[42]>0)st.lines[1].pitch=+s.pitch[42]}
+  if(typeof s.line==='string')st.line=/^\d+$/.test(s.line)?'l'+s.line:s.line;
+  if(Array.isArray(s.names))st.names=s.names.map(String).slice(0,20);if(s.alarmDef===false)st.alarmDef=false;
+  st.multi=typeof s.multi==='boolean'?s.multi:!!(st.names&&st.names.length);
+  if(s.roll&&s.roll.n>0)st.roll=s.roll;
+  if(Array.isArray(s.shifts)&&s.shifts.length===2)st.shifts=s.shifts;
+  if(Array.isArray(s.breaks))st.breaks=s.breaks.filter(x=>Array.isArray(x)&&x.length===2);
+  if(s.est&&+s.est.lo>0&&+s.est.hi>=+s.est.lo)st.est={lo:+s.est.lo,hi:+s.est.hi};
+  if(Array.isArray(s.local))saved=s.local;
+  if(Array.isArray(s.hist))hist=s.hist;
+}catch(e){}
+const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
+  if(setRef&&settingsReady){clearTimeout(keep.t);keep.t=setTimeout(syncSettings,700)}};
+let settingsReady=false;
+
+const tmM=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+function brkIv(t0){const d=new Date(t0);d.setHours(0,0,0,0);const out=[];
+  for(let k=-1;k<=2;k++){const base=d.getTime()+k*864e5;for(const [a,b] of st.breaks){let A=tmM(a),B=tmM(b);if(B<=A)B+=1440;out.push([base+A*6e4,base+B*6e4])}}
+  return out.sort((x,y)=>x[0]-y[0])}
+function runEnd(t0,mins){let t=t0,left=mins*6e4,paused=0;
+  for(const [s0,e0] of brkIv(t0)){if(e0<=t)continue;if(s0<=t){paused+=e0-t;t=e0;continue}
+    if(t+left<=s0)break;left-=s0-t;paused+=e0-s0;t=e0}
+  return {end:t+left,paused:Math.round(paused/6e4)}}
+const cur=()=>st.lines.find(x=>x.id===st.line)||(st.line=st.lines[0].id,st.lines[0]);
+function swapHint(c){
+  if(!c||c.est||c.late!==undefined||c.min<240)return null;
+  const L=+st.end,P=+st.first;if(!(P<L))return null;
+  const R=rollN()||st.est.hi;if(R<L)return null;
+  const g=(R-L)+P;return g*cur().pitch<c.min/3?{g,min:g*cur().pitch,exact:!!rollN()}:null}
+const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
+function calc(){
+  if(st.first===''||st.end==='')return null;
+  const a=+st.first,b=+st.end,p=cur().pitch;let gap,wrap=false;
+  if(b>=a)gap=b-a;
+  else if(a-b<Math.max(150,Math.round(st.est.lo/2)))return {late:a-b};
+  else{const R=rollN();
+    if(R&&R>=a){gap=(R-a)+b;wrap=true}
+    else{const lo=Math.max(st.est.lo,a),hi=Math.max(st.est.hi,a),g1=(lo-a)+b,g2=(hi-a)+b;
+      const n=st.at||Date.now(),r1=runEnd(n,g1*p),r2=runEnd(n,g2*p);
+      return {est:true,lo,hi,gap:g1,gapHi:g2,p,min:g1*p,minHi:g2*p,wrap:true,eta:r1.end,etaHi:r2.end,paused:r1.paused,pausedHi:r2.paused}}}
+  const min=gap*p,rr=runEnd(st.at||Date.now(),min);
+  return {gap,p,min,wrap,eta:rr.end,paused:rr.paused};
+}
+function render(){
+  const L=cur();
+  setH($('lines'),st.lines.map(x=>`<button data-l="${esc(x.id)}" aria-pressed="${x.id===st.line}">${esc(x.name)}<small>${esc(x.pitch)}</small></button>`).join('')+'<button class="ed" data-ed="1">피치 편집</button>');
+  $('vFirst').textContent=st.first;$('vEnd').textContent=st.end;
+  {const A={end:['① 넣은 제품 마지막 서열?','방금 채운 제품'],first:['② 지금 라인 차량 번호?','공정에 와 있는 차량'],roll:['③ 오늘 마지막 번호?','번호가 돌 때만, 모르면 비워요']}[st.f];
+   setH($('ask'),`<span>${A[0]}</span><span style="font-size:13px;color:var(--mute);font-weight:600">${A[1]}</span>`)}
+  for(const [id,k] of [['fFirst','first'],['fEnd','end'],['fRoll','roll']])$(id).classList.toggle('fresh',st.fresh&&st.f===k);
+  $('fFirst').setAttribute('aria-pressed',st.f==='first');$('fEnd').setAttribute('aria-pressed',st.f==='end');$('fRoll').setAttribute('aria-pressed',st.f==='roll');
+  {const R=rollN();$('vRoll').textContent=R?String(R):'';$('hRoll').textContent=R?'오늘 고정':`비우면 ${st.est.lo}~${st.est.hi}`}
+  
+  {const R=rollN();}
+  {const b=$('baseBtn');if(st.manual){setH(b,`기준 <b style="color:var(--warn)">${hm(st.at)}</b> · 수정됨`);b.style.background='color-mix(in srgb,var(--warn) 22%,var(--key))'}else{setH(b,`지금 <b>${hm(Date.now())}</b> 기준 · 바꾸기`);b.style.background=''}}
+  $('undoBtn').disabled=!undo.length;
+  let c=calc();const eta=$('eta');
+  if(c&&c.late!==undefined){eta.innerHTML=`결품<small>이미 지남</small>`;eta.classList.remove('off');eta.style.color='var(--bad)';
+    setH($('detail'),`<span style="color:var(--bad);font-weight:700">넣은 서열이 라인 차량보다 ${c.late}대 뒤예요</span><br>번호를 다시 확인해 주세요`);$('almRow').innerHTML='';$('almRow')._h=null;return}
+  eta.style.color='';
+  if(c&&c.est){
+    eta.innerHTML=`${hm(c.eta)}<small>~${hm(c.etaHi)} 결품 추정</small>`;eta.classList.remove('off');
+    $('detail').innerHTML=`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b> = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}`;
+    renderAlarm(c);
+    $('almRow').insertAdjacentHTML('beforeend',`<button id="rollSet">마지막 번호 알면 칸에 입력</button>`);return}
+  if(!c){eta.textContent='--:--';eta.classList.add('off');$('detail').textContent='넣은 서열과 라인 차량을 넣으면 바로 계산돼요'}
+  else{
+    const day=new Date(c.eta).getDate()!==new Date().getDate()?' (내일)':'';
+    eta.innerHTML=`${hm(c.eta)}<small>결품${day}</small>`;eta.classList.remove('off');
+    const ps=c.paused?` <span style="color:var(--warn)">+ 휴식 ${c.paused}분</span>`:'';
+    const bs=!st.manual&&st.at&&Date.now()-st.at>60000?` <span style="font-size:14px">· ${hm(st.at)} 입력 기준</span>`:'';
+    setH($('detail'),(c.wrap?`${esc(st.first)}→<b>${esc(rollN())}</b>→${esc(st.end)} · `:'')+`<b>${c.gap}대</b> × ${c.p} = <b>${dur(c.min)}</b>${ps}`+bs);
+  }
+  renderAlarm(c);
+  {const h=c&&swapHint(c);if(h){$('almRow').insertAdjacentHTML('afterbegin',`<button id="swapB" style="background:var(--warn);color:#2a1600">순서가 바뀐 것 같아요 · 두 칸 바꾸기 (${h.g}대 ${dur(h.min)})</button>`)}}
+}
+const BELL='<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+function renderAlarm(c){const r=$('almRow');r._h=null;r.innerHTML=''}
+$('almRow').addEventListener('click',e=>{
+  if(e.target.closest('#rollSet')){st.f='roll';st.fresh=true;render();return}
+  if(e.target.closest('#swapB')){pushIn();[st.first,st.end]=[st.end,st.first];st.f='end';st.fresh=true;render();toast('두 칸을 바꿨어요');return}
+  if(e.target.closest('#almOn')){unlockAudio();openName(true)}
+});
+
+function unlockAudio(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}}
+function beep(){if(!audio)return;try{const t=audio.currentTime;for(let i=0;i<3;i++){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;o.type='square';g.gain.setValueAtTime(.0001,t+i*.3);g.gain.exponentialRampToValueAtTime(.35,t+i*.3+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.3+.22);o.connect(g).connect(audio.destination);o.start(t+i*.3);o.stop(t+i*.3+.25)}}catch(e){}}
+async function lockScreen(){try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+let fired={},ringId=null;
+try{fired=JSON.parse(localStorage.getItem('seqcalc-fired')||'{}')}catch(e){}
+const saveFired=()=>{const lim=Date.now()-864e5;for(const k in fired)if(fired[k]<lim)delete fired[k];try{localStorage.setItem('seqcalc-fired',JSON.stringify(fired))}catch(e){}};
+const nm=r=>r.name||(/^\d+$/.test(String(r.line))?r.line+'라인':String(r.line||''));
+function tick(){
+  if(ringing)return;const n=Date.now();
+  const r=saved.filter(x=>x.alarm&&!fired[x.id]&&n>=x.eta-LEAD*6e4&&n<x.eta+30*6e4).sort((a,b)=>a.eta-b.eta)[0];
+  if(!r)return;ringId=r.id;
+  $('ringT').textContent=n>=r.eta?'결품 시각 지남':'결품 5분 전';
+  $('ringEta').textContent=hm(r.eta);$('ringMsg').textContent=`${nm(r)} · ${r.line} ${r.first}→${r.end}`;
+  $('ring').classList.remove('hide');
+  ringing=setInterval(()=>{beep();try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}},1500);beep();
+}
+$('ringOk').addEventListener('click',()=>{clearInterval(ringing);ringing=null;if(ringId){fired[ringId]=Date.now();saveFired()}ringId=null;$('ring').classList.add('hide');
+  if(!saved.some(x=>x.alarm&&!fired[x.id]&&x.eta>Date.now())){try{wake&&wake.release();wake=null}catch(e){}}setTimeout(tick,300)});
+
+let tt;
+function toast(t,u){$('toastT').textContent=t;$('toastU').classList.toggle('hide',!u);$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),u?5000:1800)}
+$('toastU').addEventListener('click',()=>{doUndo();$('toast').classList.remove('on')});
+
+const snap=()=>({first:st.first,end:st.end,f:st.f,at:st.at,manual:!!st.manual,line:st.line,lines:st.lines.map(x=>({...x})),roll:st.roll?{...st.roll}:null});
+const getF=k=>k==='roll'?String(rollN()||''):st[k];
+const setF=(k,v)=>{if(k==='roll'){st.roll=v?{day:workDay(),line:st.line,n:+v}:null;keep()}else st[k]=v};
+const nextF=()=>{
+  if(st.f==='end'){st.f='first';return}
+  if(st.f==='first'){autoSwap();const c=calc();if(c&&!c.est)logHist(c);st.f=(c&&c.est)?'roll':'end';return}
+  if(st.f==='roll'){logHist(calc())}
+  st.f='end'};
+function autoSwap(){const c=calc();const h=swapHint(c);if(h&&c.min>=240){[st.first,st.end]=[st.end,st.first];toast('순서가 반대라서 자동으로 바꿨어요');return true}return false}
+const pushIn=()=>{undo.push({t:'in',s:snap()});if(undo.length>60)undo.shift()};
+async function doUndo(){
+  const u=undo.pop();if(!u)return;
+  if(u.t==='in'){const linesChanged=JSON.stringify(u.s.lines)!==JSON.stringify(st.lines);Object.assign(st,u.s);keep();if(linesChanged)syncSettings();toast('되돌렸어요')}
+  else if(u.t==='save'){await removeRec(u.rec.id);toast('저장을 취소했어요')}
+  else if(u.t==='rep'){await removeRec(u.rec.id);await putRec(u.old);toast('이전 시각으로 되돌렸어요')}
+  else if(u.t==='del'){await putRec(u.rec);toast('삭제를 되돌렸어요')}
+  else if(u.t==='bulk'){for(const x of u.recs)await putRec(x);toast('되살렸어요')}
+  else if(u.t==='hist'){hist=u.recs;if(histCol){for(const h of hist){try{await histCol.doc(h.id).set(h)}catch(e){break}}}else keep();renderHist();toast('기록을 되살렸어요')}
+  else if(u.t==='al'){await putRec(u.rec);toast('알람 설정을 되돌렸어요')}
+  render();renderList();
+}
+
+async function putRec(rec){
+  if(calcCol){try{await calcCol.doc(rec.id).set(rec);return true}catch(e){if(e&&e.code==='invalid_argument'){goLocal()}else{toast('저장 실패, 다시 시도해 주세요');return false}}}
+  saved=[rec,...saved.filter(r=>r.id!==rec.id)].sort((a,b)=>b.savedAt-a.savedAt).slice(0,50);keep();renderList();return true;
+}
+async function removeRec(id){
+  if(calcCol){try{await calcCol.doc(id).delete()}catch(e){toast('삭제 실패')}return}
+  saved=saved.filter(r=>r.id!==id);keep();renderList();
+}
+
+let nAlarm=true;
+function recentNames(){const out=[];for(const x of [...saved].sort((a,b)=>b.savedAt-a.savedAt).map(r=>r.name).concat(st.names||[]))if(x&&!out.includes(x))out.push(x);return out.slice(0,14)}
+function openName(alarm){
+  const c=calc();if(!c){toast('넣은 서열과 라인 차량을 넣어 주세요');return}if(c.late!==undefined){toast('이미 결품이에요. 번호를 확인해 주세요');return}
+  nAlarm=alarm!==undefined?alarm:st.alarmDef!==false;
+  $('nEta').textContent=hm(c.eta)+(c.est?'~'+hm(c.etaHi):'');
+  $('nChips').innerHTML=recentNames().map(x=>`<button class="chip" data-n="${esc(x)}">${esc(x)}</button>`).join('')||'<span class="sub" style="font-size:14px">처음이면 아래에 이름을 적어 주세요</span>';
+  $('nIn').value='';$('nAl').setAttribute('aria-pressed',nAlarm);$('ndlg').classList.remove('hide');
+}
+$('nChips').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)confirmSave(b.dataset.n)});
+$('nAl').addEventListener('click',()=>{nAlarm=!nAlarm;$('nAl').setAttribute('aria-pressed',nAlarm)});
+$('nOk').addEventListener('click',()=>{const v=$('nIn').value.trim();if(!v)return toast('제품 이름을 고르거나 적어 주세요');confirmSave(v.slice(0,20))});
+$('nSkip').addEventListener('click',()=>confirmSave(''));
+$('nIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('nOk').click()}});
+$('ndlg').addEventListener('click',e=>{if(e.target.id==='ndlg')$('ndlg').classList.add('hide')});
+async function logHist(c,name){
+  if(!c||c.late!==undefined)return;
+  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:Date.now(),base:st.at||Date.now(),line:cur().name,pitch:c.p,end:+st.end,first:+st.first,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),gap:c.gap,gapHi:c.gapHi||null,min:Math.round(c.min*10)/10,minHi:c.minHi?Math.round(c.minHi*10)/10:null,paused:c.paused||0,eta:Math.round(c.eta),etaHi:c.est?Math.round(c.etaHi):null,name:name||''};
+  const t=hist[0];
+  if(t&&t.end===h.end&&t.first===h.first&&t.line===h.line&&h.at-t.at<180000){if(name&&!t.name){t.name=name;if(histCol)try{await histCol.doc(t.id).set(t)}catch(e){}keep()}return}
+  hist.unshift(h);hist=hist.slice(0,150);
+  if(histCol){try{await histCol.doc(h.id).set(h)}catch(e){}}else keep();
+}
+async function confirmSave(name){
+  $('ndlg').classList.add('hide');
+  const c=calc();if(!c||c.late!==undefined)return;
+  if(nAlarm){unlockAudio();lockScreen()}
+  st.alarmDef=nAlarm;if(name){st.names=[name,...(st.names||[]).filter(x=>x!==name)].slice(0,20)}keep();
+  const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
+  logHist(c,name);
+  const old=name?saved.find(r=>r.name===name):saved.find(r=>!r.name&&r.line===rec.line);
+  if(old)await removeRec(old.id);
+  if(await putRec(rec)){undo.push(old?{t:'rep',old,rec}:{t:'save',rec});pushIn();st.first='';st.end='';st.f='end';st.fresh=true;st.manual=false;toast(`${name||rec.line} ${hm(rec.eta)} 결품 저장${rec.alarm?' · 5분 전 알람':''}${old?' (새 시각으로 바꿈)':''}`,true);render();renderList()}
+}
+async function saveNow(){if(autoSwap())render();
+  if(st.multi)return openName();
+  const c=calc();if(!c){toast('넣은 서열과 라인 차량을 넣어 주세요');return}if(c.late!==undefined){toast('이미 결품이에요. 번호를 확인해 주세요');return}
+  nAlarm=st.alarmDef!==false;confirmSave('')}
+function renderMulti(){$('multiTg').setAttribute('aria-pressed',!!st.multi);$('multiV').textContent=st.multi?'켜짐':'꺼짐'}
+$('multiTg').addEventListener('click',()=>{st.multi=!st.multi;keep();renderMulti();toast(st.multi?'저장할 때 제품 이름을 물어봐요':'저장 누르면 바로 저장돼요')});
+function renderList(){
+  const now=Date.now();
+  const up=saved.filter(r=>r.eta>=now).sort((a,b)=>a.eta-b.eta),past=saved.filter(r=>r.eta<now).sort((a,b)=>b.eta-a.eta);
+  $('clrPast').classList.toggle('hide',!past.length);
+  {const bd=$('badge');bd.classList.toggle('hide',!up.length);bd.textContent=up.length;bd.classList.toggle('red',up.length&&up[0].eta-now<=10*6e4)}
+  {const nb=$('nextBar');if(up.length){const x=up[0],l=Math.round((x.eta-now)/6e4);nb.classList.remove('hide');nb.style.borderLeftColor=l<=10?'var(--bad)':'var(--acc)';
+    nb.innerHTML=`<span><span style="color:var(--mute);font-size:14px">다음 결품</span> <b>${esc(nm(x))}</b> ${esc(hm(x.eta))}</span><b style="color:${l<=10?'var(--bad)':'var(--acc)'}">${l>=60?Math.floor(l/60)+'시간 '+(l%60)+'분':l+'분'}${up.length>1?` <span style="color:var(--mute);font-weight:600;font-size:13px">외 ${up.length-1}개</span>`:''}</b>`}else nb.classList.add('hide')}
+  $('list').innerHTML=saved.length?[...up,...past].map(r=>{
+    const left=Math.round((r.eta-now)/60000);
+    const cls=left<0?'gone':left<=10?'soon':'';
+    const lt=left<0?'지남':left>=60?`${Math.floor(left/60)}시간 ${left%60}분 남음`:`${left}분 남음`;
+    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="5분 전 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
+  }).join(''):'<li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li>';
+}
+$('list').addEventListener('click',async e=>{
+  const x=e.target.closest('.x'),l=e.target.closest('.load'),bl=e.target.closest('.bell');
+  if(x){const r=saved.find(s=>s.id===x.dataset.id);if(!r)return;await removeRec(r.id);undo.push({t:'del',rec:r});toast(`${nm(r)} 삭제했어요`,true);render()}
+  else if(bl){const r=saved.find(s=>s.id===bl.dataset.id);if(!r)return;const on=!r.alarm;if(on){unlockAudio();lockScreen();delete fired[r.id];saveFired()}await putRec({...r,alarm:on});undo.push({t:'al',rec:r});toast(on?`${nm(r)} ${hm(r.eta-LEAD*6e4)}에 알람`:`${nm(r)} 알람 끔`);render()}
+  else if(l){const r=saved.find(s=>s.id===l.dataset.id);if(!r)return;pushIn();{const n=/^\d+$/.test(String(r.line))?r.line+'라인':String(r.line);const m=st.lines.find(x=>x.name===n);if(m)st.line=m.id}st.first=String(r.first);st.end=String(r.end);st.f='end';st.fresh=true;st.at=r.savedAt;st.manual=true;keep();render();window.scrollTo({top:0,behavior:'smooth'})}
+});
+
+$('clrPast').addEventListener('click',async()=>{const now=Date.now(),ps=saved.filter(r=>r.eta<now);if(!ps.length)return;for(const r of ps)await removeRec(r.id);undo.push({t:'bulk',recs:ps});toast(`지난 ${ps.length}개 정리했어요`,true);render()});
+
+function padKey(e){
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(e.type==='pointerdown')e.preventDefault();else if(e.detail!==0)return;
+  const k=b.dataset.k||b.textContent.trim();
+  if(k==='undo')return doUndo();
+  if(k==='save')return saveNow();
+  pushIn();
+  if(/^\d$/.test(k)){const v=st.fresh?'':getF(st.f);if(v.length<4)setF(st.f,(v==='0'?'':v)+k);else undo.pop();st.fresh=false}
+  else if(k==='del'){setF(st.f,st.fresh?'':getF(st.f).slice(0,-1));st.fresh=false}
+  else if(k==='C'){logHist(calc());st.first='';st.end='';st.f='end';st.fresh=true}
+  else if(k==='next'){nextF();st.fresh=true}
+  if(k==='C')st.manual=false;
+  if(k!=='next'&&!st.manual)st.at=Date.now();
+  render();
+}
+$('pad').addEventListener('pointerdown',padKey);
+$('pad').addEventListener('pointerdown',e=>{const x=e.target.closest('button');if(x){x.classList.add('pr');setTimeout(()=>x.classList.remove('pr'),120)}});
+$('pad').addEventListener('click',padKey);
+$('fFirst').addEventListener('click',()=>{st.f='first';st.fresh=true;render()});
+$('fEnd').addEventListener('click',()=>{st.f='end';st.fresh=true;render()});
+$('fRoll').addEventListener('click',()=>{st.f='roll';st.fresh=true;render()});
+$('lines').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ed)return openEd();if(b.dataset.l===st.line)return;pushIn();st.line=b.dataset.l;keep();render()});
+
+let draft=[];
+const rowH=x=>`<div class="lrow" data-id="${esc(x.id)}"><input type="text" value="${esc(x.name)}" maxlength="20" aria-label="라인 이름"><input type="number" inputmode="decimal" step="0.01" min="0.01" value="${esc(x.pitch)}" aria-label="피치"><button class="rm" aria-label="삭제">삭제</button></div>`;
+function openEd(){draft=st.lines.map(x=>({...x}));$('lrows').innerHTML=draft.map(rowH).join('');$('dlg').classList.remove('hide')}
+function readRows(){return [...$('lrows').children].map(r=>({id:r.dataset.id,name:r.children[0].value.trim(),pitch:parseFloat(r.children[1].value)}))}
+$('pitchBtn').addEventListener('click',openEd);
+$('baseBtn').addEventListener('click',()=>{$('bIn').value=hm(st.manual?st.at:Date.now());$('bdlg').classList.remove('hide')});
+$('bQuick').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;$('bIn').value=hm(Date.now()-b.dataset.m*6e4)});
+function setBase(t){const [h,m]=t.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d.getTime()>Date.now()+5*6e4)d.setDate(d.getDate()-1);pushIn();st.at=d.getTime();st.manual=true;$('bdlg').classList.add('hide');render();toast(`${hm(st.at)} 기준으로 계산해요`)}
+$('bOk').addEventListener('click',()=>{if($('bIn').value)setBase($('bIn').value)});
+$('bNow').addEventListener('click',()=>{pushIn();st.manual=false;st.at=Date.now();$('bdlg').classList.add('hide');render();toast('지금 시각 기준으로 돌아왔어요')});
+$('bdlg').addEventListener('click',e=>{if(e.target.id==='bdlg')$('bdlg').classList.add('hide')});
+function openRoll(){$('rT').textContent=`${cur().name} 마지막 번호`;$('rollIn').value=rollN()||'';$('estLo').value=st.est.lo;$('estHi').value=st.est.hi;$('rdlg').classList.remove('hide');setTimeout(()=>$('rollIn').focus(),50)}
+$('rollBtn').addEventListener('click',openRoll);
+$('rollOk').addEventListener('click',()=>{const lo=parseInt($('estLo').value,10),hi=parseInt($('estHi').value,10);if(lo>0&&hi>=lo)st.est={lo,hi};const v=parseInt($('rollIn').value,10);if(v>0){st.roll={day:workDay(),line:st.line,n:v};keep();toast(`오늘 마지막 번호 ${v}`)}else{st.roll=null;keep()}$('rdlg').classList.add('hide');render()});
+$('rdlg').addEventListener('click',e=>{if(e.target.id==='rdlg')$('rdlg').classList.add('hide')});
+$('lAdd').addEventListener('click',()=>{const x={id:'l'+Date.now().toString(36),name:'',pitch:1.5};$('lrows').insertAdjacentHTML('beforeend',rowH(x));$('lrows').lastElementChild.children[0].focus()});
+$('lrows').addEventListener('click',e=>{const b=e.target.closest('.rm');if(!b)return;if($('lrows').children.length<=1)return toast('라인은 하나 이상 있어야 해요');b.closest('.lrow').remove()});
+$('dlgOk').addEventListener('click',()=>{
+  const rows=readRows();
+  if(rows.some(x=>!x.name))return toast('라인 이름을 넣어 주세요');
+  if(rows.some(x=>!(x.pitch>0&&x.pitch<60)))return toast('피치는 0보다 크고 60보다 작게');
+  pushIn();st.lines=rows.map(x=>({id:x.id,name:x.name.slice(0,20),pitch:Math.round(x.pitch*100)/100}));
+  cur();keep();syncSettings();$('dlg').classList.add('hide');toast('라인 설정을 저장했어요');render();
+});
+const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
+let syncing=false,syncAgain=false;
+async function syncSettings(){if(!setRef)return;if(syncing){syncAgain=true;return}syncing=true;try{await setRef.set(setPack())}catch(e){}syncing=false;if(syncAgain){syncAgain=false;syncSettings()}}
+function renderHist(){
+  const L=$('hvList');if(!hist.length){L.innerHTML='<div class="empty" style="padding:40px 12px">아직 기록이 없어요.<br>계산을 마치면(다음·저장·C) 여기에 남아요.</div>';return}
+  const today=new Date();today.setHours(0,0,0,0);let last='',out='';
+  for(const h of hist){const d=new Date(h.at);d.setHours(0,0,0,0);const k=d.getTime()===today.getTime()?'오늘':d.getTime()===today.getTime()-864e5?'어제':`${d.getMonth()+1}월 ${d.getDate()}일`;
+    if(k!==last){out+=`<div class="day">${k}</div>`;last=k}
+    const g=h.gapHi?`${h.gap}~${h.gapHi}`:h.gap,m=h.minHi?`${dur(h.min)}~${dur(h.minHi)}`:dur(h.min);
+    out+=`<button class="hc" data-id="${esc(h.id)}"><div class="f">${h.name?esc(h.name)+' <span>· </span>':''}${esc(h.end)} <span>−</span> ${esc(h.first)}${h.roll?` <span>(마지막 ${esc(h.roll)})</span>`:''}</div><div class="e">${esc(hm(h.eta))}${h.etaHi?`<small>~${esc(hm(h.etaHi))}</small>`:''}</div><div class="f" style="font-size:15px;font-weight:600">= ${esc(g)}대 <span>×</span> ${esc(h.pitch)} <span>=</span> ${esc(m)}${h.paused?` <span style="color:var(--warn);white-space:nowrap">+휴식 ${esc(h.paused)}분</span>`:''}</div><div class="w">${esc(h.line)} · ${esc(hm(h.base))} 기준 · ${esc(hm(h.at))} 계산</div></button>`}
+  L.innerHTML=out;
+}
+$('histBtn').addEventListener('click',()=>{renderHist();$('hv').classList.remove('hide')});
+$('hvBack').addEventListener('click',()=>$('hv').classList.add('hide'));
+$('hvList').addEventListener('click',e=>{const b=e.target.closest('.hc');if(!b)return;const h=hist.find(x=>x.id===b.dataset.id);if(!h)return;pushIn();const m=st.lines.find(x=>x.name===h.line);if(m)st.line=m.id;st.end=String(h.end);st.first=String(h.first);st.at=h.base;st.manual=true;st.f='end';st.fresh=true;$('hv').classList.add('hide');showView('calc');render();toast(`${hm(h.base)} 기준으로 불러왔어요`)});
+let clrArm=0;
+$('hvClr').addEventListener('click',async()=>{if(Date.now()-clrArm>3000){clrArm=Date.now();$('hvClr').textContent='한 번 더 누르면 삭제';setTimeout(()=>$('hvClr').textContent='전체 삭제',3000);return}
+  const old=hist.slice();hist=[];keep();renderHist();$('hvClr').textContent='전체 삭제';
+  if(histCol){for(const h of old){try{await histCol.doc(h.id).delete()}catch(e){break}}}
+  undo.push({t:'hist',recs:old});toast('기록을 지웠어요',true)});
+function goLocal(){calcCol=null;setRef=null;histCol=null;$('dbState').textContent='이 폰에만 저장'}
+$('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('dlg').classList.add('hide')});
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('.dlg:not(.hide)'))return;
+  if(/^\d$/.test(e.key)){pushIn();const v=st.fresh?'':getF(st.f);if(v.length<4)setF(st.f,v+e.key);st.fresh=false;if(!st.manual)st.at=Date.now();render()}
+  else if(e.key==='Backspace'){pushIn();setF(st.f,getF(st.f).slice(0,-1));if(!st.manual)st.at=Date.now();render()}
+  else if(e.key==='Enter'){e.preventDefault();nextF();st.fresh=true;render()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();renderList();tick();if(saved.some(r=>r.alarm&&r.eta>Date.now()))lockScreen()}});
+
+const toM=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+function shiftInfo(){
+  const d=new Date(),n=d.getHours()*60+d.getMinutes();
+  for(const [nm,a,b] of st.shifts){let A=toM(a),B=toM(b);if(B<=A)B+=1440;
+    for(const x of [n,n+1440])if(x>=A&&x<B)return {nm,left:B-x,end:b}}
+  let best=null;for(const [nm,a] of st.shifts){let A=toM(a),w=A-n;if(w<0)w+=1440;if(!best||w<best.w)best={nm,w}}
+  return {off:true,...best};
+}
+function renderShift(){
+  const s=shiftInfo();
+  if(s.off){$('shiftL').textContent=`${s.nm} 출근까지`;$('shiftT').textContent=dur(s.w)}
+  else{$('shiftL').textContent=`${s.nm} · 퇴근 ${s.end==='24:10'?'00:10':s.end}까지`;$('shiftT').textContent=s.left<=30?`${dur(s.left)} 거의 다 왔어요`:dur(s.left)}
+}
+$('shiftBtn').addEventListener('click',()=>{$('s1a').value=st.shifts[0][1];$('s1b').value=st.shifts[0][2]==='24:10'?'00:10':st.shifts[0][2];$('s2a').value=st.shifts[1][1];$('s2b').value=st.shifts[1][2]==='24:10'?'00:10':st.shifts[1][2];$('brows').innerHTML=st.breaks.map(brH).join('');$('sdlg').classList.remove('hide')});
+const brH=([a,b]=['',''])=>`<div class="brow"><input type="time" value="${esc(a)}" aria-label="휴식 시작"><span>~</span><input type="time" value="${esc(b)}" aria-label="휴식 끝"><button class="rm">삭제</button></div>`;
+$('bAdd').addEventListener('click',()=>$('brows').insertAdjacentHTML('beforeend',brH()));
+$('brows').addEventListener('click',e=>{const b=e.target.closest('.rm');if(b)b.closest('.brow').remove()});
+$('sOk').addEventListener('click',()=>{const v=['s1a','s1b','s2a','s2b'].map(i=>$(i).value);if(v.every(Boolean)){st.shifts=[['주간',v[0],v[1]],['야간',v[2],v[3]]]}
+  st.breaks=[...$('brows').children].map(r=>[r.children[0].value,r.children[2].value]).filter(([a,b])=>a&&b).sort((x,y)=>tmM(x[0])-tmM(y[0]));
+  keep();$('sdlg').classList.add('hide');renderShift();renderBrk();render()});
+$('sdlg').addEventListener('click',e=>{if(e.target.id==='sdlg')$('sdlg').classList.add('hide')});
+
+function nextBreak(){const n=Date.now();for(const [a,b] of brkIv(n)){if(b<=n)continue;if(a<=n)return {now:true,left:Math.ceil((b-n)/6e4),end:b};return {now:false,left:Math.ceil((a-n)/6e4),at:a,len:Math.round((b-a)/6e4)}}return null}
+function renderBrk(){const b=nextBreak();
+  if(!b){$('brkL').textContent='다음 휴식';$('brkT').textContent='—';return}
+  if(b.now){$('brkL').textContent=`휴식 중 · ${hm(b.end)} 재가동`;$('brkT').textContent=`${b.left}분 남음`}
+  else{$('brkL').textContent=`다음 휴식 ${hm(b.at)} (${b.len}분)`;$('brkT').textContent=dur(b.left)+' 후'}}
+$('brkBtn').addEventListener('click',()=>$('shiftBtn').click());
+function showView(v){$('vCalc').classList.toggle('hide',v!=='calc');$('vBoard').classList.toggle('hide',v!=='board');for(const x of $('tabs').children)x.setAttribute('aria-current',x.dataset.v===v);window.scrollTo(0,0);try{localStorage.setItem('seqcalc-view',v)}catch(e){}}
+$('tabs').addEventListener('click',e=>{const x=e.target.closest('button');if(x)showView(x.dataset.v)});
+$('setShift').addEventListener('click',()=>$('shiftBtn').click());
+$('shareCfg').addEventListener('click',async()=>{
+  const d={lines:st.lines,est:st.est,shifts:st.shifts,breaks:st.breaks};
+  const url=location.origin+location.pathname+'#cfg='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d)))));
+  try{await navigator.clipboard.writeText(url);toast('링크를 복사했어요. 카톡에 붙여넣기 하세요')}
+  catch(e){try{if(navigator.share){await navigator.share({title:'서열 타이머 설정',url});return}}catch(_){}prompt('이 링크를 복사하세요',url)}});
+renderMulti();
+render();renderList();renderShift();renderBrk();
+setInterval(()=>{tick();render();renderList();renderShift();renderBrk()},5000);
+setInterval(tick,1000);
+
+(async()=>{
+  $('dbState').textContent='이 폰에 저장';
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
+  const m=/[#&]cfg=([^&]+)/.exec(location.hash);
+  if(m){try{const d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+    if(Array.isArray(d.lines)&&d.lines.length){$('cfgMsg').textContent=`라인 ${d.lines.map(x=>x.name+' '+x.pitch).join(', ')}${d.breaks?` · 휴식 ${d.breaks.length}개`:''}`;$('cfgDlg').classList.remove('hide');
+      $('cfgOk').onclick=()=>{st.lines=d.lines.filter(x=>x&&x.id&&+x.pitch>0).map(x=>({id:String(x.id),name:String(x.name).slice(0,20),pitch:+x.pitch}));st.line=st.lines[0].id;
+        if(d.est&&+d.est.lo>0)st.est={lo:+d.est.lo,hi:+d.est.hi};if(Array.isArray(d.shifts)&&d.shifts.length===2)st.shifts=d.shifts;if(Array.isArray(d.breaks))st.breaks=d.breaks;
+        keep();$('cfgDlg').classList.add('hide');history.replaceState(null,'',location.pathname);render();renderShift();renderBrk();toast('설정을 가져왔어요')};
+      $('cfgNo').onclick=()=>{$('cfgDlg').classList.add('hide');history.replaceState(null,'',location.pathname)}}}catch(e){}}
+})();
+}
+</script>
+</body>
+</html>
