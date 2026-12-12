@@ -94,7 +94,7 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .fld[aria-pressed=true] .v::after{content:"";display:inline-block;width:2px;height:26px;background:var(--acc);margin-left:3px;vertical-align:-3px;animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-.pad button{background:var(--key);border-radius:14px;font-size:27px;font-weight:600;min-height:54px}
+.pad button{background:var(--key);border-radius:14px;font-size:27px;font-weight:600;min-height:54px;touch-action:manipulation}
 .pad button:active,.pad button.pr{filter:brightness(1.35)}
 .pad .fn{font-size:18px;font-weight:700;color:var(--acc)}
 .pad .go{background:var(--acc);color:var(--acc-ink);font-size:19px;font-weight:800}
@@ -376,10 +376,10 @@ function render(){
   eta.style.color='';
   if(c&&c.est){
     eta.innerHTML=`${hm(c.eta)}<small>~${hm(c.etaHi)} 결품 추정</small>`;eta.classList.remove('off');
-    $('detail').innerHTML=`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b>${c.empHi?` <span style="color:#6fb3ff;font-weight:700">+ 공차 ${c.emp}~${c.empHi}</span>`:''} = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}${c.offHi?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어갈 수 있어요</span>`:''}`;
+    setH($('detail'),`<span style="color:var(--warn);font-weight:700">번호가 돌았어요</span> · 마지막 번호 ${c.lo}~${c.hi} 추정<br><b>${c.gap}~${c.gapHi}대</b>${c.empHi?` <span style="color:#6fb3ff;font-weight:700">+ 공차 ${c.emp}~${c.empHi}</span>`:''} = <b>${dur(c.min)}~${dur(c.minHi)}</b>${c.pausedHi?` <span style="color:var(--warn)">+ 휴식 ${c.paused===c.pausedHi?c.paused:c.paused+'~'+c.pausedHi}분</span>`:''}${c.offHi?`<br><span style="color:#b48cff;font-weight:700">퇴근 후 다음 조로 넘어갈 수 있어요</span>`:''}`);
     renderAlarm(c);
     $('almRow').insertAdjacentHTML('beforeend',`<button id="rollSet">오늘 마지막 번호 알면 입력</button>`);return}
-  if(!c){eta.textContent='--:--';eta.classList.add('off');$('detail').textContent='넣은 서열과 라인 차량을 넣으면 바로 계산돼요'}
+  if(!c){eta.textContent='--:--';eta.classList.add('off');setH($('detail'),'넣은 서열과 라인 차량을 넣으면 바로 계산돼요')}
   else{
     const day=new Date(c.eta).getDate()!==new Date().getDate()?' (내일)':'';
     eta.innerHTML=`${hm(c.eta)}<small>결품${day}</small>`;eta.classList.remove('off');
@@ -474,9 +474,13 @@ async function logHist(c,name){
   hist.unshift(h);hist=hist.slice(0,150);
   if(histCol){try{await histCol.doc(h.id).set(h)}catch(e){}}else keep();
 }
+let saving=false;
 async function confirmSave(name){
+  if(saving)return;
   $('ndlg').classList.add('hide');
   const c=calc();if(!c||c.late!==undefined)return;
+  saving=true;
+  try{
   if(nAlarm){unlockAudio();lockScreen()}
   st.alarmDef=nAlarm;if(name){st.names=[name,...(st.names||[]).filter(x=>x!==name)].slice(0,20)}keep();
   const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,emp:c.emp||0,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,off:c.off||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
@@ -484,6 +488,7 @@ async function confirmSave(name){
   const old=name?saved.find(r=>r.name===name):saved.find(r=>!r.name&&r.line===rec.line);
   if(old)await removeRec(old.id);
   if(await putRec(rec)){undo.push(old?{t:'rep',old,rec}:{t:'save',rec});pushIn();st.first='';st.end='';st.f='end';st.fresh=true;st.manual=false;toast(`${name||rec.line} ${hm(rec.eta)} 결품 저장${rec.alarm?` · ${leadM()}분 전 알람`:''}${old?' (새 시각으로 바꿈)':''}`,true);render();renderList()}
+  }finally{saving=false}
 }
 async function saveNow(){if(autoSwap())render();
   if(st.multi)return openName();
@@ -514,10 +519,17 @@ $('list').addEventListener('click',async e=>{
 
 $('clrPast').addEventListener('click',async()=>{const now=Date.now(),ps=saved.filter(r=>r.eta<now);if(!ps.length)return;for(const r of ps)await removeRec(r.id);undo.push({t:'bulk',recs:ps});toast(`지난 ${ps.length}개 정리했어요`,true);render()});
 
+let lastPadT=0,lastPadK='';
 function padKey(e){
   const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(e.type==='pointerdown')e.preventDefault();else if(e.detail!==0)return;
   const k=b.dataset.k||b.textContent.trim();
+  if(e.type==='pointerdown'){e.preventDefault();lastPadT=Date.now();lastPadK=k}
+  else{
+    if(e.detail!==0)return;
+    // 터치 뒤에 따라오는 click은 무시 (한 번 누른 게 두 번 실행되지 않게)
+    if(Date.now()-lastPadT<700&&lastPadK===k){lastPadT=0;lastPadK='';return}
+    lastPadT=0;lastPadK='';
+  }
   if(k==='undo')return doUndo();
   if(k==='save')return saveNow();
   pushIn();
