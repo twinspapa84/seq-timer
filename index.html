@@ -460,7 +460,7 @@ async function natRun(force){
 }
 function natSync(force){
   if(!NAT)return;
-  if(force)natForce=true;
+  if(force&&!natBusy)natForce=true; // 이미 대기 중인 실행이 있으면 그 실행이 최신 상태를 읽으므로 force 는 필요 없다
   natPend=true;
   if(natBusy)return;
   (async()=>{
