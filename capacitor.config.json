@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.twinspapa84.seqtimer",
+  "appName": "서열 타이머",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "seq-timer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "서열 타이머 - 넣은 서열과 라인 차량 번호로 결품 시각을 계산하는 현장용 타이머",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "sync:android": "npm run build && cap sync android",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

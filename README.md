@@ -23,5 +23,25 @@ https://twinspapa84.github.io/seq-timer/
 ## 알아둘 점
 
 - 기록은 각자 폰에만 저장돼요. 서버로 보내는 정보는 없어요.
-- 알람은 앱 화면이 켜져 있을 때만 울려요.
+- 웹 브라우저에서 열면 알람은 앱 화면이 켜져 있을 때만 울려요.
 - 베타 버전이라 계산 결과는 꼭 한 번 더 확인해 주세요.
+
+## 안드로이드 앱 (APK)
+
+같은 화면을 안드로이드 앱으로도 쓸 수 있어요. 앱에서는 결품 알람이 폰의 알림으로 예약되기 때문에 **화면이 꺼져 있거나 앱을 닫아 둬도 울립니다.**
+
+- 앱 ID: `io.github.twinspapa84.seqtimer` · 이름: `서열 타이머`
+- APK 받기: 저장소의 **Actions → Android APK 빌드 → 가장 최근 성공한 실행 → Artifacts → `seq-timer-debug-apk`**
+- 폰에 설치: 받은 zip 을 풀면 `seq-timer-debug.apk` 가 나와요. 폰으로 옮겨 눌러 설치하면 돼요(처음 한 번 "출처를 알 수 없는 앱" 허용 필요).
+- 처음 알람을 켤 때 알림 권한을 물어봐요. **허용**을 눌러 주세요. (거절했다면 폰 설정 → 애플리케이션 → 서열 타이머 → 알림에서 켤 수 있어요)
+- 알람은 결품 알람을 켠 항목만, 설정한 리드타임(기본 5분 전)에 울려요. 알람을 끄거나 항목을 지우면 예약도 같이 취소돼요.
+
+빌드는 GitHub Actions 가 자동으로 해요(`.github/workflows/android.yml`). 직접 빌드하려면:
+
+```bash
+npm install
+npm run build          # 루트의 웹 파일을 www/ 로 복사
+npx cap sync android    # 웹 자산 + 플러그인 동기화
+cd android && ./gradlew assembleDebug
+# android/app/build/outputs/apk/debug/app-debug.apk
+```
