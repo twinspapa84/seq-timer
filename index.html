@@ -122,6 +122,8 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
   <h2><span>결품 현황 <span id="dbState" style="font-weight:500;font-size:12px"></span></span><button id="clrPast" class="hide" style="background:transparent;color:var(--mute);font-size:14px;min-height:32px">지난 것 정리</button></h2>
   <ol id="list"><li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li></ol>
 </section>
+<div class="tg" style="display:flex;justify-content:space-between;align-items:center;padding:0 6px 0 14px;color:var(--ink)"><span>결품 알람</span><span style="display:flex;align-items:center;gap:6px"><button class="pill" id="leadMinus" aria-label="1분 줄이기" style="min-width:44px;min-height:40px;font-size:20px">−</button><b id="leadV" style="min-width:64px;text-align:center;color:var(--warn)">5분 전</b><button class="pill" id="leadPlus" aria-label="1분 늘리기" style="min-width:44px;min-height:40px;font-size:20px">+</button></span></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap" id="leadQuick"><button class="chip" data-m="3">3분</button><button class="chip" data-m="5">5분</button><button class="chip" data-m="10">10분</button><button class="chip" data-m="15">15분</button><button class="chip" data-m="20">20분</button></div>
 <button class="tg" id="multiTg" aria-pressed="false" style="text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center"><span>여러 제품 관리 (저장할 때 제품 이름 묻기)</span><b id="multiV">꺼짐</b></button>
 <div class="sets">
   <button id="pitchBtn">라인·피치</button>
@@ -286,7 +288,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const p2=n=>String(n).padStart(2,'0');
 const hm=d=>{d=new Date(d);return p2(d.getHours())+':'+p2(d.getMinutes())};
 const dur=m=>{const r=Math.round(m),h=Math.floor(r/60),mm=r%60;return h?`${h}시간 ${mm}분`:`${mm}분`};
-const LEAD=5;
+let LEAD=5;const leadM=()=>st.lead>=0?st.lead:5;
 
 const DEF=[{id:'l41',name:'41라인',pitch:1.5},{id:'l42',name:'42라인',pitch:3.07}];
 const st={lines:DEF.map(x=>({...x})),line:'l41',first:'',end:'',f:'end',at:0,fresh:true,alarm:null,roll:null,est:{lo:570,hi:650},gaps:[],shifts:[['주간','06:45','15:30'],['야간','15:30','24:10']],breaks:[['08:50','09:00'],['10:50','11:30'],['13:30','13:40'],['17:30','17:40'],['19:30','20:10'],['22:10','22:20']]};
@@ -302,6 +304,7 @@ try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
   st.multi=typeof s.multi==='boolean'?s.multi:!!(st.names&&st.names.length);
   if(s.roll&&s.roll.n>0)st.roll=s.roll;
   if(Array.isArray(s.gaps))st.gaps=s.gaps;
+  if(+s.lead>=0&&+s.lead<=120)st.lead=+s.lead;
   if(Array.isArray(s.shifts)&&s.shifts.length===2)st.shifts=s.shifts;
   if(Array.isArray(s.breaks))st.breaks=s.breaks.filter(x=>Array.isArray(x)&&x.length===2);
   if(s.est&&+s.est.lo>0&&+s.est.hi>=+s.est.lo)st.est={lo:+s.est.lo,hi:+s.est.hi};
@@ -312,7 +315,7 @@ try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
   if(J(st.shifts)===J([['주간','08:00','17:00'],['야간','20:00','05:00']]))st.shifts=[['주간','06:45','15:30'],['야간','15:30','24:10']];
   if(J(st.breaks)===J([['10:00','10:10'],['12:00','13:00'],['15:00','15:10']]))st.breaks=[['08:50','09:00'],['10:50','11:30'],['13:30','13:40'],['17:30','17:40'],['19:30','20:10'],['22:10','22:20']];
   if(st.lines.length===1&&st.lines[0].id==='la'&&st.lines[0].name==='A라인'){st.lines=DEF.map(x=>({...x}));st.line='l41'}}
-const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,gaps:st.gaps,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
+const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,gaps:st.gaps,lead:st.lead,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
   if(setRef&&settingsReady){clearTimeout(keep.t);keep.t=setTimeout(syncSettings,700)}};
 let settingsReady=false;
 
@@ -404,9 +407,9 @@ const saveFired=()=>{const lim=Date.now()-864e5;for(const k in fired)if(fired[k]
 const nm=r=>r.name||(/^\d+$/.test(String(r.line))?r.line+'라인':String(r.line||''));
 function tick(){
   if(ringing)return;const n=Date.now();
-  const r=saved.filter(x=>x.alarm&&!fired[x.id]&&n>=x.eta-LEAD*6e4&&n<x.eta+30*6e4).sort((a,b)=>a.eta-b.eta)[0];
+  const r=saved.filter(x=>x.alarm&&!fired[x.id]&&n>=x.eta-leadM()*6e4&&n<x.eta+30*6e4).sort((a,b)=>a.eta-b.eta)[0];
   if(!r)return;ringId=r.id;
-  $('ringT').textContent=n>=r.eta?'결품 시각 지남':'결품 5분 전';
+  $('ringT').textContent=n>=r.eta?'결품 시각 지남':`결품 ${leadM()}분 전`;
   $('ringEta').textContent=hm(r.eta);$('ringMsg').textContent=`${nm(r)} · ${r.line} ${r.first}→${r.end}`;
   $('ring').classList.remove('hide');
   ringing=setInterval(()=>{beep();try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}},1500);beep();
@@ -455,7 +458,7 @@ function openName(alarm){
   nAlarm=alarm!==undefined?alarm:st.alarmDef!==false;
   $('nEta').textContent=hm(c.eta)+(c.est?'~'+hm(c.etaHi):'');
   $('nChips').innerHTML=recentNames().map(x=>`<button class="chip" data-n="${esc(x)}">${esc(x)}</button>`).join('')||'<span class="sub" style="font-size:14px">처음이면 아래에 이름을 적어 주세요</span>';
-  $('nIn').value='';$('nAl').setAttribute('aria-pressed',nAlarm);$('ndlg').classList.remove('hide');
+  $('nIn').value='';$('nAl').setAttribute('aria-pressed',nAlarm);$('nAl').textContent=`결품 ${leadM()}분 전 알람 켜기`;$('ndlg').classList.remove('hide');
 }
 $('nChips').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)confirmSave(b.dataset.n)});
 $('nAl').addEventListener('click',()=>{nAlarm=!nAlarm;$('nAl').setAttribute('aria-pressed',nAlarm)});
@@ -480,7 +483,7 @@ async function confirmSave(name){
   logHist(c,name);
   const old=name?saved.find(r=>r.name===name):saved.find(r=>!r.name&&r.line===rec.line);
   if(old)await removeRec(old.id);
-  if(await putRec(rec)){undo.push(old?{t:'rep',old,rec}:{t:'save',rec});pushIn();st.first='';st.end='';st.f='end';st.fresh=true;st.manual=false;toast(`${name||rec.line} ${hm(rec.eta)} 결품 저장${rec.alarm?' · 5분 전 알람':''}${old?' (새 시각으로 바꿈)':''}`,true);render();renderList()}
+  if(await putRec(rec)){undo.push(old?{t:'rep',old,rec}:{t:'save',rec});pushIn();st.first='';st.end='';st.f='end';st.fresh=true;st.manual=false;toast(`${name||rec.line} ${hm(rec.eta)} 결품 저장${rec.alarm?` · ${leadM()}분 전 알람`:''}${old?' (새 시각으로 바꿈)':''}`,true);render();renderList()}
 }
 async function saveNow(){if(autoSwap())render();
   if(st.multi)return openName();
@@ -499,13 +502,13 @@ function renderList(){
     const left=Math.round((r.eta-now)/60000);
     const cls=left<0?'gone':left<=10?'soon':'';
     const lt=left<0?'지남':left>=60?`${Math.floor(left/60)}시간 ${left%60}분 남음`:`${left}분 남음`;
-    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.emp?' · 공차 '+esc(r.emp):''}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="5분 전 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
+    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.emp?' · 공차 '+esc(r.emp):''}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="결품 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button></li>`;
   }).join(''):'<li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li>';
 }
 $('list').addEventListener('click',async e=>{
   const x=e.target.closest('.x'),l=e.target.closest('.load'),bl=e.target.closest('.bell');
   if(x){const r=saved.find(s=>s.id===x.dataset.id);if(!r)return;await removeRec(r.id);undo.push({t:'del',rec:r});toast(`${nm(r)} 삭제했어요`,true);render()}
-  else if(bl){const r=saved.find(s=>s.id===bl.dataset.id);if(!r)return;const on=!r.alarm;if(on){unlockAudio();lockScreen();delete fired[r.id];saveFired()}await putRec({...r,alarm:on});undo.push({t:'al',rec:r});toast(on?`${nm(r)} ${hm(r.eta-LEAD*6e4)}에 알람`:`${nm(r)} 알람 끔`);render()}
+  else if(bl){const r=saved.find(s=>s.id===bl.dataset.id);if(!r)return;const on=!r.alarm;if(on){unlockAudio();lockScreen();delete fired[r.id];saveFired()}await putRec({...r,alarm:on});undo.push({t:'al',rec:r});toast(on?`${nm(r)} ${hm(r.eta-leadM()*6e4)}에 알람`:`${nm(r)} 알람 끔`);render()}
   else if(l){const r=saved.find(s=>s.id===l.dataset.id);if(!r)return;pushIn();{const n=/^\d+$/.test(String(r.line))?r.line+'라인':String(r.line);const m=st.lines.find(x=>x.name===n);if(m)st.line=m.id}st.first=String(r.first);st.end=String(r.end);st.f='end';st.fresh=true;st.at=r.savedAt;st.manual=true;keep();render();window.scrollTo({top:0,behavior:'smooth'})}
 });
 
@@ -538,6 +541,11 @@ const rowH=x=>`<div class="lrow" data-id="${esc(x.id)}"><input type="text" value
 function openEd(){draft=st.lines.map(x=>({...x}));$('lrows').innerHTML=draft.map(rowH).join('');$('dlg').classList.remove('hide')}
 function readRows(){return [...$('lrows').children].map(r=>({id:r.dataset.id,name:r.children[0].value.trim(),pitch:parseFloat(r.children[1].value)}))}
 $('pitchBtn').addEventListener('click',openEd);
+function renderLead(){$('leadV').textContent=`${leadM()}분 전`;for(const b of $('leadQuick').children)b.style.background=+b.dataset.m===leadM()?'var(--warn)':'';for(const b of $('leadQuick').children)b.style.color=+b.dataset.m===leadM()?'#2a1600':''}
+function setLead(m){m=Math.max(0,Math.min(60,m));if(m===leadM())return;st.lead=m;for(const k in fired){const x=saved.find(r=>r.id===k);if(x&&x.eta-m*6e4>Date.now())delete fired[k]}saveFired();keep();renderLead();renderList();toast(m?`결품 ${m}분 전에 알람이 울려요`:'결품 시각에 알람이 울려요')}
+$('leadMinus').addEventListener('click',()=>setLead(leadM()-1));
+$('leadPlus').addEventListener('click',()=>setLead(leadM()+1));
+$('leadQuick').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setLead(+b.dataset.m)});
 function gapDesc(g){const R=rollN();let e=g.start+g.real*g.cycles-1;if(R&&e>R)e-=R;return `<b>${esc(g.start)}~${esc(e)}번</b> 실차 ${esc(g.real)} : 공차 ${esc(g.empty)} × ${esc(g.cycles)}회 <span style="color:var(--mute)">(공차 ${g.empty*g.cycles}칸)</span>`}
 function renderGaps(){const G=gapsNow();$('gList').innerHTML=G.length?G.map(g=>`<div class="grow"><span>${gapDesc(g)}</span><button class="del" data-id="${esc(g.id)}">삭제</button></div>`).join(''):'<div class="empty" style="padding:8px">등록된 공차 운영이 없어요</div>';
   const b=$('gapBtn');b.textContent=G.length?`공차 ${G.length}`:'공차';b.style.color=G.length?'#6fb3ff':'var(--mute)'}
@@ -572,7 +580,7 @@ $('dlgOk').addEventListener('click',()=>{
   pushIn();st.lines=rows.map(x=>({id:x.id,name:x.name.slice(0,20),pitch:Math.round(x.pitch*100)/100}));
   cur();keep();syncSettings();$('dlg').classList.add('hide');toast('라인 설정을 저장했어요');render();
 });
-const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,gaps:st.gaps||[],est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
+const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,gaps:st.gaps||[],lead:leadM(),est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
 let syncing=false,syncAgain=false;
 async function syncSettings(){if(!setRef)return;if(syncing){syncAgain=true;return}syncing=true;try{await setRef.set(setPack())}catch(e){}syncing=false;if(syncAgain){syncAgain=false;syncSettings()}}
 function renderHist(){
@@ -638,7 +646,7 @@ $('shareCfg').addEventListener('click',async()=>{
   const url=location.origin+location.pathname+'#cfg='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d)))));
   try{await navigator.clipboard.writeText(url);toast('링크를 복사했어요. 카톡에 붙여넣기 하세요')}
   catch(e){try{if(navigator.share){await navigator.share({title:'서열 타이머 설정',url});return}}catch(_){}prompt('이 링크를 복사하세요',url)}});
-renderMulti();renderGaps();
+renderMulti();renderGaps();renderLead();
 render();renderList();renderShift();renderBrk();
 setInterval(()=>{tick();render();renderList();renderShift();renderBrk()},5000);
 setInterval(tick,1000);
