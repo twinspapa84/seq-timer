@@ -7,14 +7,21 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// 릴리스 서명: 키스토어 경로와 비밀번호는 저장소에 두지 않고 환경변수로만 받는다.
+//   SEQ_TIMER_KEYSTORE=/절대/경로/seq-timer-release.jks
+//   SEQ_TIMER_KEYSTORE_PASSWORD=...  SEQ_TIMER_KEY_ALIAS=seqtimer(기본)
+def ksPath = System.getenv("SEQ_TIMER_KEYSTORE")
+def ksPass = System.getenv("SEQ_TIMER_KEYSTORE_PASSWORD")
+def ksAlias = System.getenv("SEQ_TIMER_KEY_ALIAS") ?: "seqtimer"
+
 android {
     namespace = "io.github.twinspapa84.seqtimer"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "io.github.twinspapa84.seqtimer"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +29,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksPass
+            }
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled true
+            // Capacitor 플러그인 브릿지가 난독화로 깨지지 않도록 기본값(비활성)을 유지한다.
+            minifyEnabled false
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (ksPath) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
