@@ -134,6 +134,16 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 </div>
 <button class="tg" id="shareCfg" aria-pressed="false">내 설정 공유 링크 복사 (같은 라인 동료용)</button>
 <p class="sub" style="font-size:13px;margin:0 4px">라인·피치·휴식 시간만 담겨요. 계산 기록은 담기지 않아요.</p>
+<details class="saved" id="endCalc" style="padding:8px 12px">
+  <summary style="font-size:14px;color:var(--mute);font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center">근무 끝 번호 계산 <span id="ecLine" style="font-weight:500;font-size:12px;margin-left:6px"></span></summary>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px">
+    <input type="number" inputmode="numeric" id="ecNow" placeholder="지금 라인 차량" aria-label="지금 라인 차량 번호">
+    <input type="time" id="ecAt" aria-label="언제 번호">
+  </div>
+  <div id="ecOut" style="margin-top:6px;font-size:14px;color:var(--mute)"></div>
+</details>
+<style>#endCalc input{width:100%;min-width:0;-webkit-appearance:none;appearance:none;min-height:42px;font:inherit;font-size:16px;font-weight:700;padding:4px 8px;border-radius:10px;border:2px solid var(--key);background:var(--bg);color:var(--ink);user-select:text;-webkit-user-select:text}
+#endCalc summary::-webkit-details-marker{display:none}#endCalc summary::after{content:"▾";margin-left:auto}#endCalc[open] summary::after{content:"▴"}</style>
 </div>
 <style>
 .view{display:flex;flex-direction:column;gap:8px}
@@ -686,7 +696,7 @@ $('hvClr').addEventListener('click',async()=>{if(Date.now()-clrArm>3000){clrArm=
 function goLocal(){calcCol=null;setRef=null;histCol=null;$('dbState').textContent='이 폰에만 저장'}
 $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('dlg').classList.add('hide')});
 document.addEventListener('keydown',e=>{
-  if(document.querySelector('.dlg:not(.hide)'))return;
+  if(document.querySelector('.dlg:not(.hide)')||/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')||!$('vCalc')||$('vCalc').classList.contains('hide'))return;
   if(/^\d$/.test(e.key)){pushIn();const v=st.fresh?'':getF(st.f);if(v.length<4)setF(st.f,v+e.key);st.fresh=false;if(!st.manual)st.at=Date.now();render()}
   else if(e.key==='Backspace'){pushIn();setF(st.f,getF(st.f).slice(0,-1));if(!st.manual)st.at=Date.now();render()}
   else if(e.key==='Enter'){e.preventDefault();nextF();st.fresh=true;render()}
@@ -701,6 +711,28 @@ function shiftInfo(){
   let best=null;for(const [nm,a] of st.shifts){let A=toM(a),w=A-n;if(w<0)w+=1440;if(!best||w<best.w)best={nm,w}}
   return {off:true,...best};
 }
+function stopMinutes(t0,t1){let m=0;for(const [a,b] of brkIv(t0)){const s0=Math.max(a,t0),e0=Math.min(b,t1);if(e0>s0)m+=e0-s0}return m/6e4}
+function endTarget(){const s=shiftInfo();const now=new Date();now.setSeconds(0,0);
+  if(!s.off){const t=now.getTime()+s.left*6e4;return {t,label:`${s.nm} 퇴근 ${s.end==='24:10'?'24:10':s.end}`}}
+  const t=now.getTime()+s.w*6e4;const sh=st.shifts.find(x=>x[0]===s.nm);let A=toM(sh[1]),B=toM(sh[2]);if(B<=A)B+=1440;return {t:t+(B-A)*6e4,label:`${s.nm} 퇴근 ${sh[2]}`}}
+let ecTouched=false;
+function renderEndCalc(){
+  const L=cur();$('ecLine').textContent=`${L.name} · 피치 ${L.pitch}분`;
+  if(!ecTouched){const e=endTarget();$('ecAt').value=hm(e.t)==='00:10'?'00:10':hm(e.t)}
+  const n=parseInt($('ecNow').value,10),o=$('ecOut');
+  if(!(n>0)){o.textContent='지금 번호를 넣으면 근무 끝날 때 번호가 나와요';return}
+  const now=Math.floor(Date.now()/6e4)*6e4;let [h,m]=($('ecAt').value||'00:00').split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);let t1=d.getTime();if(t1<=now-6e4)t1+=864e5;
+  const stop=stopMinutes(now,t1),run=Math.max(0,(t1-now)/6e4-stop),slots=Math.floor(run/L.pitch+1e-9);
+  // 공차 반영하며 번호 진행
+  const R=rollN();const G=gapsNow();const mp=new Map();
+  for(const g of G)for(let k=0;k<g.cycles;k++){let x=g.start+k*g.real;if(R&&x>R)x=((x-1)%R)+1;mp.set(x,(mp.get(x)||0)+g.empty)}
+  let x=n,used=0,cars=0,emp=0;
+  while(true){let nx=x+1;if(R&&nx>R)nx=1;const need=1+(mp.get(nx)||0);if(used+need>slots)break;used+=need;emp+=need-1;cars++;x=nx}
+  const wrapNote=!R&&x>st.est.lo?`<br><span style="color:var(--warn)">번호가 ${st.est.lo}~${st.est.hi} 근처에서 돌 수 있어요. 오늘 마지막 번호를 넣으면 정확해져요</span>`:'';
+  o.innerHTML=`<div>${esc($('ecAt').value==='00:10'?'24:10':$('ecAt').value)}에 약 <b style="color:var(--acc);font-size:20px">${x}번</b></div><div style="font-size:13px">앞으로 ${cars}대${emp?` <span style="color:#6fb3ff">+ 공차 ${emp}</span>`:''} · 라인 가동 ${dur(run)}${stop?` <span style="color:var(--warn)">(휴식·정지 ${dur(stop)} 제외)</span>`:''}</div>${wrapNote}`;
+}
+$('ecNow').addEventListener('input',renderEndCalc);
+$('ecAt').addEventListener('input',()=>{ecTouched=true;renderEndCalc()});
 function renderShift(){
   const s=shiftInfo();
   if(s.off){$('shiftL').textContent=`${s.nm} 출근까지`;$('shiftT').textContent=dur(s.w)}
@@ -721,7 +753,7 @@ function renderBrk(){const b=nextBreak();
   if(b.now){$('brkL').textContent=`휴식 중 · ${hm(b.end)} 재가동`;$('brkT').textContent=`${b.left}분 남음`}
   else{$('brkL').textContent=`다음 휴식 ${hm(b.at)} (${b.len}분)`;$('brkT').textContent=dur(b.left)+' 후'}}
 $('brkBtn').addEventListener('click',()=>$('shiftBtn').click());
-function showView(v){$('vCalc').classList.toggle('hide',v!=='calc');$('vBoard').classList.toggle('hide',v!=='board');for(const x of $('tabs').children)x.setAttribute('aria-current',x.dataset.v===v);window.scrollTo(0,0);try{localStorage.setItem('seqcalc-view',v)}catch(e){}}
+function showView(v){if(v==='board')renderEndCalc();$('vCalc').classList.toggle('hide',v!=='calc');$('vBoard').classList.toggle('hide',v!=='board');for(const x of $('tabs').children)x.setAttribute('aria-current',x.dataset.v===v);window.scrollTo(0,0);try{localStorage.setItem('seqcalc-view',v)}catch(e){}}
 $('tabs').addEventListener('click',e=>{const x=e.target.closest('button');if(x)showView(x.dataset.v)});
 $('setShift').addEventListener('click',()=>$('shiftBtn').click());
 $('shareCfg').addEventListener('click',async()=>{
@@ -732,7 +764,7 @@ $('shareCfg').addEventListener('click',async()=>{
 renderMulti();renderGaps();renderLead();
 render();renderList();renderShift();renderBrk();
 natSync(true); // 앱을 열 때 예약 상태를 한 번 맞춰 둔다
-setInterval(()=>{tick();render();renderList();renderShift();renderBrk()},5000);
+setInterval(()=>{tick();render();renderList();renderShift();renderBrk();if(!$('vBoard').classList.contains('hide')&&document.activeElement!==$('ecNow'))renderEndCalc()},5000);
 setInterval(tick,1000);
 
 (async()=>{
