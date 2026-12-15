@@ -41,7 +41,7 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .lines button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
 .res{background:var(--panel);border-radius:18px;padding:10px 16px 12px;display:grid;gap:2px;
   /* 결과 박스 높이 고정: 번호를 한 자리씩 누를 때 #detail 줄 수가 바뀌어도 아래 입력칸·키패드가 움직이지 않게 한다 */
-  flex:1 1 auto;min-height:196px;max-height:240px;align-content:start;overflow-y:auto;overscroll-behavior:contain}
+  flex:1 1 0;min-height:196px;max-height:280px;align-content:start;overflow-y:auto;overscroll-behavior:contain}
 .res .top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);gap:6px}
 .res .top .pill{flex:0 0 auto;white-space:nowrap}
 #baseBtn{flex:1 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
