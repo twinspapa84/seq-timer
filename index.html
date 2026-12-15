@@ -278,12 +278,16 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .hv .hd h3{flex:1;margin:0;font-size:20px}
 .hv .bk{min-height:44px;min-width:44px;border-radius:12px;background:var(--panel);font-size:22px}
 .hv .day{color:var(--mute);font-size:14px;font-weight:700;margin:12px 4px 6px}
-.hc{width:100%;text-align:left;background:var(--panel);border-radius:14px;padding:10px 14px;margin-bottom:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.hw{position:relative;margin-bottom:6px}
+.hc{width:100%;text-align:left;background:var(--panel);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
 .hc .f{font-size:17px;font-weight:700}
 .hc .f span{color:var(--mute);font-weight:500}
-.hc .w{font-size:13px;color:var(--mute);grid-column:1/3}
+.hc .w{font-size:13px;color:var(--mute);grid-column:1/3;padding-right:50px}
 .hc .e{font-size:26px;font-weight:800;color:var(--acc);grid-row:1/3;grid-column:2}
 .hc .e small{display:block;font-size:12px;color:var(--mute);font-weight:600;text-align:right}
+/* 기록 1건 삭제 — 카드 오른쪽 아래 빈 자리에 두고, 카드(불러오기)와 겹치지 않게 따로 뺀다 */
+.hdel{position:absolute;right:4px;bottom:2px;width:44px;height:40px;border-radius:12px;background:transparent;color:var(--mute);font-size:22px;font-weight:700;line-height:1;display:grid;place-items:center}
+.hdel:active,.hdel:focus-visible{background:var(--bad);color:#fff}
 </style>
 <div class="hv hide" id="hv" role="dialog" aria-modal="true" aria-labelledby="hvT">
   <div class="hd"><button class="bk" id="hvBack" aria-label="닫기">←</button><h3 id="hvT">계산 기록</h3><button class="pill" id="hvClr">전체 삭제</button></div>
@@ -544,6 +548,7 @@ async function doUndo(){
   else if(u.t==='rep'){await removeRec(u.rec.id);await putRec(u.old);toast('이전 시각으로 되돌렸어요')}
   else if(u.t==='del'){await putRec(u.rec);toast('삭제를 되돌렸어요')}
   else if(u.t==='bulk'){for(const x of u.recs)await putRec(x);toast('되살렸어요')}
+  else if(u.t==='hdel'){hist=[u.rec,...hist].sort((a,b)=>b.at-a.at);keep();if(histCol){try{await histCol.doc(u.rec.id).set(u.rec)}catch(e){}}renderHist();toast('기록을 되살렸어요')}
   else if(u.t==='hist'){hist=u.recs;if(histCol){for(const h of hist){try{await histCol.doc(h.id).set(h)}catch(e){break}}}else keep();renderHist();toast('기록을 되살렸어요')}
   else if(u.t==='al'){await putRec(u.rec);toast('알람 설정을 되돌렸어요')}
   render();renderList();
@@ -703,18 +708,26 @@ $('dlgOk').addEventListener('click',()=>{
 const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,gaps:st.gaps||[],lead:leadM(),est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
 let syncing=false,syncAgain=false;
 async function syncSettings(){if(!setRef)return;if(syncing){syncAgain=true;return}syncing=true;try{await setRef.set(setPack())}catch(e){}syncing=false;if(syncAgain){syncAgain=false;syncSettings()}}
+async function delHist(id){
+  const rec=hist.find(x=>x.id===id);if(!rec)return;
+  const prev=hist;hist=hist.filter(x=>x.id!==id);keep();renderHist();
+  if(histCol){try{await histCol.doc(id).delete()}catch(e){hist=prev;keep();renderHist();toast('지우지 못했어요. 다시 눌러 주세요');return}}
+  undo.push({t:'hdel',rec});toast('기록을 지웠어요',true);
+}
 function renderHist(){
   const L=$('hvList');if(!hist.length){L.innerHTML='<div class="empty" style="padding:40px 12px">아직 기록이 없어요.<br>계산을 마치면(다음·저장·C) 여기에 남아요.</div>';return}
   const today=new Date();today.setHours(0,0,0,0);let last='',out='';
   for(const h of hist){const d=new Date(h.at);d.setHours(0,0,0,0);const k=d.getTime()===today.getTime()?'오늘':d.getTime()===today.getTime()-864e5?'어제':`${d.getMonth()+1}월 ${d.getDate()}일`;
     if(k!==last){out+=`<div class="day">${k}</div>`;last=k}
     const g=h.gapHi?`${h.gap}~${h.gapHi}`:h.gap,m=h.minHi?`${dur(h.min)}~${dur(h.minHi)}`:dur(h.min);
-    out+=`<button class="hc" data-id="${esc(h.id)}"><div class="f">${h.name?esc(h.name)+' <span>· </span>':''}${esc(h.end)} <span>−</span> ${esc(h.first)}${h.roll?` <span>(마지막 ${esc(h.roll)})</span>`:''}</div><div class="e">${esc(hm(h.eta))}${h.etaHi?`<small>~${esc(hm(h.etaHi))}</small>`:''}</div><div class="f" style="font-size:15px;font-weight:600">= ${esc(g)}대${h.emp?` <span style="color:#6fb3ff">+공차 ${esc(h.emp)}</span>`:''} <span>×</span> ${esc(h.pitch)} <span>=</span> ${esc(m)}${h.paused?` <span style="color:var(--warn);white-space:nowrap">+휴식 ${esc(h.paused)}분</span>`:''}</div><div class="w">${esc(h.line)} · ${esc(hm(h.base))} 기준 · ${esc(hm(h.at))} 계산</div></button>`}
+    out+=`<div class="hw" data-id="${esc(h.id)}"><button class="hc"><div class="f">${h.name?esc(h.name)+' <span>· </span>':''}${esc(h.end)} <span>−</span> ${esc(h.first)}${h.roll?` <span>(마지막 ${esc(h.roll)})</span>`:''}</div><div class="e">${esc(hm(h.eta))}${h.etaHi?`<small>~${esc(hm(h.etaHi))}</small>`:''}</div><div class="f" style="font-size:15px;font-weight:600">= ${esc(g)}대${h.emp?` <span style="color:#6fb3ff">+공차 ${esc(h.emp)}</span>`:''} <span>×</span> ${esc(h.pitch)} <span>=</span> ${esc(m)}${h.paused?` <span style="color:var(--warn);white-space:nowrap">+휴식 ${esc(h.paused)}분</span>`:''}</div><div class="w">${esc(h.line)} · ${esc(hm(h.base))} 기준 · ${esc(hm(h.at))} 계산</div></button><button class="hdel" data-del="${esc(h.id)}" aria-label="${esc(h.end)} → ${esc(h.first)} 기록 삭제">×</button></div>`}
   L.innerHTML=out;
 }
 $('histBtn').addEventListener('click',()=>{renderHist();$('hv').classList.remove('hide')});
 $('hvBack').addEventListener('click',()=>$('hv').classList.add('hide'));
-$('hvList').addEventListener('click',e=>{const b=e.target.closest('.hc');if(!b)return;const h=hist.find(x=>x.id===b.dataset.id);if(!h)return;pushIn();const m=st.lines.find(x=>x.name===h.line);if(m)st.line=m.id;st.end=String(h.end);st.first=String(h.first);st.at=h.base;st.manual=true;st.f='end';st.fresh=true;$('hv').classList.add('hide');showView('calc');render();toast(`${hm(h.base)} 기준으로 불러왔어요`)});
+$('hvList').addEventListener('click',e=>{
+  const d=e.target.closest('.hdel');if(d){e.stopPropagation();delHist(d.dataset.del);return}
+  const b=e.target.closest('.hw');if(!b)return;const h=hist.find(x=>x.id===b.dataset.id);if(!h)return;pushIn();const m=st.lines.find(x=>x.name===h.line);if(m)st.line=m.id;st.end=String(h.end);st.first=String(h.first);st.at=h.base;st.manual=true;st.f='end';st.fresh=true;$('hv').classList.add('hide');showView('calc');render();toast(`${hm(h.base)} 기준으로 불러왔어요`)});
 let clrArm=0;
 $('hvClr').addEventListener('click',async()=>{if(Date.now()-clrArm>3000){clrArm=Date.now();$('hvClr').textContent='한 번 더 누르면 삭제';setTimeout(()=>$('hvClr').textContent='전체 삭제',3000);return}
   const old=hist.slice();hist=[];keep();renderHist();$('hvClr').textContent='전체 삭제';
