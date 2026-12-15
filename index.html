@@ -24,7 +24,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;user-select:none;-webkit-user-select:none;word-break:keep-all;overflow-wrap:anywhere}
 button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:none}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:7px;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom))}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:7px;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));min-height:100vh;min-height:100dvh}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -39,7 +39,9 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .lines .ed{flex:0 0 auto;font-size:15px;color:var(--acc)}
 .lines button small{font-weight:600;font-size:13px;margin-left:6px}
 .lines button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
-.res{background:var(--panel);border-radius:18px;padding:10px 16px 12px;display:grid;gap:2px}
+.res{background:var(--panel);border-radius:18px;padding:10px 16px 12px;display:grid;gap:2px;
+  /* 결과 박스 높이 고정: 번호를 한 자리씩 누를 때 #detail 줄 수가 바뀌어도 아래 입력칸·키패드가 움직이지 않게 한다 */
+  flex:1 1 auto;min-height:196px;max-height:240px;align-content:start;overflow-y:auto;overscroll-behavior:contain}
 .res .top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);gap:6px}
 .res .top .pill{flex:0 0 auto;white-space:nowrap}
 #baseBtn{flex:1 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -102,6 +104,28 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .pad .go{background:var(--acc);color:var(--acc-ink);font-size:19px;font-weight:800}
 .pad button:disabled{opacity:.35}
 </style>
+<style>
+/* 화면이 낮은 기기(360x640~740): 결과 박스 높이는 그대로 두고 여백·키 높이만 줄여 첫 화면에 키패드 맨 아랫줄까지 들어오게 한다 */
+@media (max-height:740px){
+  .app{gap:5px;padding:calc(6px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom))}
+  .tabs{padding:3px}
+  .tabs button{min-height:34px;font-size:15px}
+  .view{gap:6px}
+  .lines{padding:4px}
+  .lines button{min-height:34px;font-size:17px}
+  .res{min-height:164px;padding:8px 14px 10px}
+  .big{font-size:clamp(34px,11vw,46px)}
+  #ask{font-size:15px;padding:1px 2px}
+  .fld{min-height:56px;padding:4px 10px}
+  .fld .l{font-size:12px}
+  .fld .v{font-size:24px}
+  .fld .h{font-size:11px}
+  .pad{gap:4px}
+  .pad button{min-height:44px;font-size:24px}
+  .pad .go{font-size:18px}
+  .pad .fn{font-size:17px}
+}
+</style>
 <div id="ask" style="font-size:17px;font-weight:800;padding:2px 4px;display:flex;justify-content:space-between;align-items:baseline;gap:8px"></div>
 <div class="fields">
   <button class="fld" id="fEnd" aria-pressed="true"><span class="l">① 넣은 서열</span><span class="v" id="vEnd"></span><span class="h">제품 마지막 번호</span></button>
@@ -147,6 +171,9 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 </div>
 <style>
 .view{display:flex;flex-direction:column;gap:8px}
+#vCalc{flex:1 1 auto;min-height:0}
+/* 결과 박스만 늘어나고 나머지는 크기가 고정된다(키 높이·입력칸이 줄어들지 않게) */
+#vCalc>.lines,#ask,.fields,#pad{flex:0 0 auto}
 .sets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .sets button{background:var(--panel);border-radius:12px;min-height:48px;font-size:14px;font-weight:700;color:var(--mute);padding:0 4px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--panel);border-radius:14px;padding:4px}
