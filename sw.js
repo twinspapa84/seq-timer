@@ -1,9 +1,18 @@
-const CACHE='seq-timer-v14';
+const CACHE='seq-timer-v15';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-180.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
-// 네트워크 먼저, 안 되면 저장해 둔 것 (업데이트가 바로 반영되도록)
+// 캐시 먼저(0초 응답) → 뒤에서 새 파일을 받아 캐시만 갱신 (stale-while-revalidate)
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
-  e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match('./index.html'))));
+  const req=e.request;
+  e.respondWith((async()=>{
+    const c=await caches.open(CACHE);
+    let hit=await c.match(req,{ignoreSearch:true});
+    if(!hit&&req.mode==='navigate')hit=await c.match('./index.html');
+    const up=fetch(req,{cache:'no-cache'}).then(r=>{if(r&&r.ok)c.put(req,r.clone());return r}).catch(()=>null);
+    if(hit){e.waitUntil(up);return hit}
+    const r=await up;
+    return r||(await c.match('./index.html'))||Response.error();
+  })());
 });
