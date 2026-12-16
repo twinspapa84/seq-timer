@@ -206,12 +206,13 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .it .m{font-size:14px;color:var(--mute)}
 .it .m b{color:var(--ink);font-weight:700}
 .it .x{min-height:44px;min-width:44px;border-radius:10px;background:transparent;color:var(--mute);font-size:14px}
-/* 결품 시각 조정 줄: 카드 아래 한 줄, 왼쪽 칸은 누적 조정량(누르면 원래 계산 시각으로) */
-.it .adjr{grid-column:1/-1;display:flex;gap:5px;align-items:stretch;margin-top:5px}
-.it .adjr .avz,.it .adjr .av{flex:0 0 42px;min-height:36px;border-radius:9px;background:transparent;color:var(--mute);font-size:11px;font-weight:800;letter-spacing:-.02em;display:grid;place-items:center;padding:0;line-height:1.1;text-align:center}
-.it .adjr .av{background:color-mix(in srgb,var(--warn) 24%,transparent);color:var(--warn)}
-.it .adjr button[data-m]{flex:1 1 0;min-width:0;min-height:36px;border-radius:9px;background:var(--key);color:var(--ink);font-size:14px;font-weight:800;display:grid;place-items:center;padding:0 1px}
-.it .adjr button[data-m]:active,.it .adjr button[data-m].pr{filter:brightness(1.4)}
+/* 정지 시간 버튼: 카드 오른쪽 아래 컴팩트 버튼 하나. 이미 조정했으면 주황 +N분 */
+.it .adjbtn{grid-column:1/-1;justify-self:end;min-height:38px;padding:0 14px;margin-top:4px;border-radius:10px;background:var(--key);color:var(--ink);font-size:13px;font-weight:800;letter-spacing:-.01em;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.it .adjbtn.on{background:color-mix(in srgb,var(--warn) 24%,transparent);color:var(--warn)}
+.it .adjbtn:active{filter:brightness(1.4)}
+#adlg input{text-align:center;font-size:26px;font-weight:800}
+#adlg .abtns{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
+#adlg .abtns button:disabled{opacity:.45}
 .it .load{text-align:left;background:transparent;padding:0;display:grid}
 .empty{color:var(--mute);font-size:14px;text-align:center;padding:12px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:24px;font-size:15px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:8;max-width:92vw}
@@ -326,6 +327,14 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .grow b{color:#6fb3ff}
 .grow>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .grow .del{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:0 10px;border-radius:12px;background:var(--key);color:var(--mute);font-size:13px}</style>
+<div class="dlg hide" id="adlg" role="dialog" aria-modal="true" aria-labelledby="aT"><div>
+  <h3 id="aT">정지 시간 더하기</h3>
+  <p id="aSub" style="margin:0;color:var(--mute);font-size:15px"></p>
+  <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="600" step="1" id="aIn" placeholder="더할 분 (예: 10)" aria-label="더할 정지 시간(분)">
+  <p id="aCur" style="margin:0;color:var(--mute);font-size:14px"></p>
+  <p id="aPrev" style="margin:0;color:var(--acc);font-size:15px;font-weight:700;min-height:21px" aria-live="polite"></p>
+  <div class="abtns"><button class="tg" id="aReset">초기화(0분)</button><button class="ok" id="aOk">적용</button></div>
+</div></div>
 <div class="ring hide" id="ring" role="alertdialog" aria-labelledby="ringT"><div>
   <h3 id="ringT">결품 5분 전</h3><div class="t" id="ringEta"></div><p id="ringMsg"></p>
   <button id="ringOk">확인</button>
@@ -627,36 +636,71 @@ function renderList(){
     const cls=left<0?'gone':left<=10?'soon':'';
     const lt=left<0?'지남':left>=60?`${Math.floor(left/60)}시간 ${left%60}분 남음`:`${left}분 남음`;
     const adj=Math.round(r.adj||0);
-    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.emp?' · 공차 '+esc(r.emp):''}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="결품 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button><div class="adjr" data-id="${esc(r.id)}" role="group" aria-label="결품 시각 조정">${adj?`<button class="av" data-r="${esc(r.id)}" aria-label="조정 되돌리기">${adj>0?'+':''}${adj}분</button>`:'<span class="avz" aria-hidden="true">조정</span>'}<button data-m="-5" aria-label="5분 당기기">-5분</button><button data-m="-1" aria-label="1분 당기기">-1분</button><button data-m="1" aria-label="1분 미루기">+1분</button><button data-m="5" aria-label="5분 미루기">+5분</button><button data-m="10" aria-label="10분 미루기">+10분</button></div></li>`;
+    return `<li class="it ${cls}"><button class="load" data-id="${esc(r.id)}" aria-label="다시 불러오기"><span class="nm">${esc(nm(r))}</span><span class="t">${esc(hm(r.eta))}${r.etaHi?`<small>~${esc(hm(r.etaHi))}</small>`:''}</span></button><div class="m"><span class="left">${lt}</span><br>${esc(r.name?r.line:'')} ${esc(r.first)}→${r.roll?esc(r.roll)+'→':''}${esc(r.end)}${r.emp?' · 공차 '+esc(r.emp):''}${r.paused?' · 휴식 '+esc(r.paused)+'분':''}${r.off?' · 다음 조':''}</div><button class="bell${r.alarm?' on':''}" data-id="${esc(r.id)}" aria-label="결품 알람" aria-pressed="${!!r.alarm}">${BELL}</button><button class="x" data-id="${esc(r.id)}">삭제</button><button class="adjbtn${adj?' on':''}" data-id="${esc(r.id)}" aria-label="${adj?'정지 시간 조정':'정지 시간 더하기'}">${adj?`${adj>0?'+':''}${adj}분`:'+정지시간'}</button></li>`;
   }).join(''):'<li class="empty">계산하고 저장을 누르면 제품별로 여기 모여요</li>';
   natSync(); // 저장·삭제·알람 토글·리드타임 변경 때마다 앱 알람 예약을 현재 목록에 맞춘다
 }
-/* 결품 시각 조정 — 라인 정지 등으로 어긋난 시각을 그 자리에서 분 단위로 밀고 당긴다.
-   저장값(eta·etaHi)에 바로 반영되고, 알람이 켜져 있으면 renderList → natSync 가 새 시각으로 다시 예약한다. */
-async function adjustRec(id,dm){
+/* 정지 시간 더하기 — 카드의 +정지시간 버튼으로 모달을 열어 멈춘 분을 입력한다.
+   입력값은 누적 조정량(adj)에 더해지고, 저장값(eta·etaHi)에 바로 반영된다.
+   알람이 켜져 있으면 renderList → natSync 가 새 시각으로 다시 예약한다. */
+let adjId=null;
+function adjInputM(){
+  const v=$('aIn').value.trim();if(!/^-?\d+$/.test(v))return null;
+  const m=+v;return Number.isFinite(m)&&m!==0&&Math.abs(m)<=600?m:null;
+}
+function updateAdjPrev(){
+  const r=saved.find(x=>x.id===adjId),pv=$('aPrev');if(!r){pv.textContent='';return}
+  const m=adjInputM();if(m===null){pv.textContent='';return}
+  const adj=Math.round(r.adj||0),cum=adj+m,to=r.eta+m*6e4;
+  pv.textContent=`적용하면 결품 ${hm(to)} · ${cum>0?'+':''}${cum}분`;
+}
+function openAdj(id){
   const r=saved.find(x=>x.id===id);if(!r)return;
+  adjId=id;const adj=Math.round(r.adj||0);
+  $('aSub').textContent=`${nm(r)} · 지금 결품 ${hm(r.eta)}`;
+  $('aCur').textContent=adj?`현재 ${adj>0?'+':''}${adj}분 적용 중`:'현재 조정 없음 · 계산 시각 그대로';
+  $('aReset').disabled=!adj;
+  $('aIn').value='';updateAdjPrev();
+  $('adlg').classList.remove('hide');
+  setTimeout(()=>{try{$('aIn').focus()}catch(e){}},30);
+}
+async function adjustRec(id,dm){
+  const r=saved.find(x=>x.id===id);if(!r)return false;
   const now=Date.now(),cum=Math.round(r.adj||0);
-  if(!dm){ // 누적 조정량을 눌렀을 때: 계산 그대로의 시각으로 되돌린다
-    if(!cum)return;
+  if(!dm){ // 초기화(0분): 계산 그대로의 시각으로 되돌린다
+    if(!cum)return false;
     const rec={...r,eta:r.eta-cum*6e4,adj:0};if(r.etaHi)rec.etaHi=r.etaHi-cum*6e4;
-    if(!(await putRec(rec)))return;
+    if(!(await putRec(rec)))return false;
     undo.push({t:'adj',rec:r});
     if(rec.eta-leadM()*6e4>now){delete fired[r.id];saveFired()}
-    toast(`${nm(r)} ${hm(rec.eta)} 계산대로 되돌렸어요`,true);renderList();return;
+    toast(`${nm(r)} ${hm(rec.eta)} 계산대로 되돌렸어요`,true);renderList();return true;
   }
   const to=r.eta+dm*6e4;
-  if(r.eta>now&&to<=now){toast(`지금 ${hm(now)}보다 앞으로는 못 당겨요`);return}
+  if(r.eta>now&&to<=now){toast(`지금 ${hm(now)}보다 앞으로는 못 당겨요`);return false}
   const rec={...r,eta:to,adj:cum+dm};if(r.etaHi)rec.etaHi=r.etaHi+dm*6e4;
-  if(!(await putRec(rec)))return;
+  if(!(await putRec(rec)))return false;
   undo.push({t:'adj',rec:r});
   if(to-leadM()*6e4>now){delete fired[r.id];saveFired()} // 시각을 미뤄 알람 시점이 다시 오면 새로 울릴 수 있게
   toast(`${nm(r)} ${hm(to)} · ${dm>0?'+':''}${dm}분`,true);
-  renderList();
+  renderList();return true;
 }
+async function applyAdj(){
+  const r=saved.find(x=>x.id===adjId);if(!r)return;
+  const m=adjInputM();
+  if(m===null){toast('더할 분을 숫자로 넣어 주세요 (예: 10)');$('aIn').focus();return}
+  const now=Date.now();
+  if(r.eta>now&&r.eta+m*6e4<=now){toast(`지금 ${hm(now)}보다 앞으로는 못 당겨요`);return}
+  $('adlg').classList.add('hide');
+  await adjustRec(r.id,m);
+}
+$('aOk').addEventListener('click',applyAdj);
+$('aReset').addEventListener('click',async()=>{const r=saved.find(x=>x.id===adjId);if(!r)return;$('adlg').classList.add('hide');await adjustRec(r.id,0)});
+$('aIn').addEventListener('input',updateAdjPrev);
+$('aIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyAdj()}});
+$('adlg').addEventListener('click',e=>{if(e.target.id==='adlg')$('adlg').classList.add('hide')});
 $('list').addEventListener('click',async e=>{
-  const am=e.target.closest('.adjr button[data-m]'),rv=e.target.closest('.av');
-  if(am){const row=am.closest('.adjr');await adjustRec(row.dataset.id,+am.dataset.m);return}
-  if(rv){await adjustRec(rv.dataset.r,0);return}
+  const ab=e.target.closest('.adjbtn');
+  if(ab){openAdj(ab.dataset.id);return}
   const x=e.target.closest('.x'),l=e.target.closest('.load'),bl=e.target.closest('.bell');
   if(x){const r=saved.find(s=>s.id===x.dataset.id);if(!r)return;await removeRec(r.id);undo.push({t:'del',rec:r});toast(`${nm(r)} 삭제했어요`,true);render()}
   else if(bl){const r=saved.find(s=>s.id===bl.dataset.id);if(!r)return;const on=!r.alarm;if(on){unlockAudio();lockScreen();delete fired[r.id];saveFired()}await putRec({...r,alarm:on});undo.push({t:'al',rec:r});toast(on?`${nm(r)} ${hm(r.eta-leadM()*6e4)}에 알람`:`${nm(r)} 알람 끔`);render()}
