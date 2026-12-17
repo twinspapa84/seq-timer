@@ -200,6 +200,11 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 .bell svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2}
 .bell.on{background:var(--warn);color:#2a1600}
 .chip{min-height:44px;padding:6px 14px;border-radius:22px;background:var(--key);font-weight:700;font-size:16px}
+/* 제품명 칩: [이름][×] 한 덩어리. ×는 44px 터치 영역을 주고 5px 띄워 이름 누를 때 잘못 지워지지 않게 한다 */
+.nch{display:inline-flex;align-items:stretch;gap:5px;max-width:100%}
+.nch .chip{background:var(--key);border-radius:22px 8px 8px 22px;padding:6px 10px 6px 14px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:30px}
+.nch .nx{min-width:44px;min-height:44px;border-radius:8px 22px 22px 8px;background:var(--key);color:var(--mute);font-size:20px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0 12px}
+.nch .nx:active,.nch .nx:focus-visible{background:var(--bad);color:#fff}
 .tg{min-height:46px;border-radius:12px;background:var(--key);font-weight:700;font-size:16px;color:var(--mute)}
 #multiTg b{flex:0 0 auto;white-space:nowrap}
 .tg[aria-pressed=true]{background:var(--warn);color:#2a1600}
@@ -215,7 +220,7 @@ button,a.b{font:inherit;color:inherit;border:0;cursor:pointer;text-decoration:no
 #adlg .abtns button:disabled{opacity:.45}
 .it .load{text-align:left;background:transparent;padding:0;display:grid}
 .empty{color:var(--mute);font-size:14px;text-align:center;padding:12px}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:24px;font-size:15px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:8;max-width:92vw}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:24px;font-size:15px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:92vw}
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{white-space:nowrap;background:var(--acc);color:var(--acc-ink);border-radius:18px;min-height:36px;padding:0 12px;font-weight:800}
 </style>
@@ -362,6 +367,7 @@ try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
   else if(s.pitch){if(+s.pitch[41]>0)st.lines[0].pitch=+s.pitch[41];if(+s.pitch[42]>0)st.lines[1].pitch=+s.pitch[42]}
   if(typeof s.line==='string')st.line=/^\d+$/.test(s.line)?'l'+s.line:s.line;
   if(Array.isArray(s.names))st.names=s.names.map(String).slice(0,20);if(s.alarmDef===false)st.alarmDef=false;
+  if(Array.isArray(s.hiddenNames))st.hiddenNames=s.hiddenNames.map(String).slice(0,40);
   st.multi=typeof s.multi==='boolean'?s.multi:!!(st.names&&st.names.length);
   if(s.roll&&s.roll.n>0)st.roll=s.roll;
   if(Array.isArray(s.gaps))st.gaps=s.gaps;
@@ -376,7 +382,7 @@ try{const s=JSON.parse(localStorage.getItem('seqtimer1')||'{}');
   if(J(st.shifts)===J([['주간','08:00','17:00'],['야간','20:00','05:00']]))st.shifts=[['주간','06:45','15:30'],['야간','15:30','24:10']];
   if(J(st.breaks)===J([['10:00','10:10'],['12:00','13:00'],['15:00','15:10']]))st.breaks=[['08:50','09:00'],['10:50','11:30'],['13:30','13:40'],['17:30','17:40'],['19:30','20:10'],['22:10','22:20']];
   if(st.lines.length===1&&st.lines[0].id==='la'&&st.lines[0].name==='A라인'){st.lines=DEF.map(x=>({...x}));st.line='l41'}}
-const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,gaps:st.gaps,lead:st.lead,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
+const keep=()=>{try{localStorage.setItem('seqtimer1',JSON.stringify({line:st.line,lines:st.lines,names:st.names,hiddenNames:st.hiddenNames||[],alarmDef:st.alarmDef,multi:!!st.multi,roll:st.roll,gaps:st.gaps,lead:st.lead,est:st.est,shifts:st.shifts,breaks:st.breaks,local:calcCol?[]:saved.slice(0,50),hist:histCol?[]:hist.slice(0,150)}))}catch(e){}
   if(setRef&&settingsReady){clearTimeout(keep.t);keep.t=setTimeout(syncSettings,700)}};
 let settingsReady=false;
 
@@ -563,6 +569,7 @@ async function doUndo(){
   else if(u.t==='rep'){await removeRec(u.rec.id);await putRec(u.old);toast('이전 시각으로 되돌렸어요')}
   else if(u.t==='del'){await putRec(u.rec);toast('삭제를 되돌렸어요')}
   else if(u.t==='bulk'){for(const x of u.recs)await putRec(x);toast('되살렸어요')}
+  else if(u.t==='ndel'){st.names=u.before.names;st.hiddenNames=u.before.hidden;keep();syncSettings();drawChips();toast('제품명을 되살렸어요')}
   else if(u.t==='hdel'){hist=[u.rec,...hist].sort((a,b)=>b.at-a.at);keep();if(histCol){try{await histCol.doc(u.rec.id).set(u.rec)}catch(e){}}renderHist();toast('기록을 되살렸어요')}
   else if(u.t==='hist'){hist=u.recs;if(histCol){for(const h of hist){try{await histCol.doc(h.id).set(h)}catch(e){break}}}else keep();renderHist();toast('기록을 되살렸어요')}
   else if(u.t==='al'){await putRec(u.rec);toast('알람 설정을 되돌렸어요')}
@@ -580,15 +587,30 @@ async function removeRec(id){
 }
 
 let nAlarm=true;
-function recentNames(){const out=[];for(const x of [...saved].sort((a,b)=>b.savedAt-a.savedAt).map(r=>r.name).concat(st.names||[]))if(x&&!out.includes(x))out.push(x);return out.slice(0,14)}
+function recentNames(){const out=[],hide=new Set(st.hiddenNames||[]);for(const x of [...saved].sort((a,b)=>b.savedAt-a.savedAt).map(r=>r.name).concat(st.names||[]))if(x&&!out.includes(x)&&!hide.has(x))out.push(x);return out.slice(0,14)}
+// 칩 목록 그리기: [제품명][×] 묶음. 이름을 눌러 저장하고, ×로 그 이름을 지운다.
+function drawChips(){
+  const L=recentNames();
+  $('nChips').innerHTML=L.length?L.map(x=>`<span class="nch"><button class="chip" data-n="${esc(x)}">${esc(x)}</button><button class="nx" data-del-name="${esc(x)}" aria-label="${esc(x)} 제품명 지우기">×</button></span>`).join(''):'<span class="sub" style="font-size:14px">처음이면 아래에 이름을 적어 주세요</span>';
+}
+// 지운 이름은 st.hiddenNames 에 남겨, 현황 목록(saved)에 같은 이름이 있어도 다시 튀어나오지 않게 한다.
+function delName(name){
+  if(!name)return;
+  const before={names:(st.names||[]).slice(),hidden:(st.hiddenNames||[]).slice()};
+  st.names=(st.names||[]).filter(x=>x!==name);
+  st.hiddenNames=[name,...(st.hiddenNames||[]).filter(x=>x!==name)].slice(0,40);
+  keep();syncSettings();drawChips();
+  undo.push({t:'ndel',name,before});
+  toast(`‘${name}’ 제품명을 지웠어요`,true);
+}
 function openName(alarm){
   const c=calc();if(!c){toast('넣은 서열과 라인 차량을 넣어 주세요');return}if(c.late!==undefined){toast('이미 결품이에요. 번호를 확인해 주세요');return}
   nAlarm=alarm!==undefined?alarm:st.alarmDef!==false;
   $('nEta').textContent=hm(c.eta)+(c.est?'~'+hm(c.etaHi):'');
-  $('nChips').innerHTML=recentNames().map(x=>`<button class="chip" data-n="${esc(x)}">${esc(x)}</button>`).join('')||'<span class="sub" style="font-size:14px">처음이면 아래에 이름을 적어 주세요</span>';
+  drawChips();
   $('nIn').value='';$('nAl').setAttribute('aria-pressed',nAlarm);$('nAl').textContent=`결품 ${leadM()}분 전 알람 켜기`;$('ndlg').classList.remove('hide');
 }
-$('nChips').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)confirmSave(b.dataset.n)});
+$('nChips').addEventListener('click',e=>{const d=e.target.closest('[data-del-name]');if(d){e.stopPropagation();delName(d.dataset.delName);return}const b=e.target.closest('[data-n]');if(b)confirmSave(b.dataset.n)});
 $('nAl').addEventListener('click',()=>{nAlarm=!nAlarm;$('nAl').setAttribute('aria-pressed',nAlarm)});
 $('nOk').addEventListener('click',()=>{const v=$('nIn').value.trim();if(!v)return toast('제품 이름을 고르거나 적어 주세요');confirmSave(v.slice(0,20))});
 $('nSkip').addEventListener('click',()=>confirmSave(''));
@@ -610,7 +632,7 @@ async function confirmSave(name){
   saving=true;
   try{
   if(nAlarm){unlockAudio();lockScreen()}
-  st.alarmDef=nAlarm;if(name){st.names=[name,...(st.names||[]).filter(x=>x!==name)].slice(0,20)}keep();
+  st.alarmDef=nAlarm;if(name){st.names=[name,...(st.names||[]).filter(x=>x!==name)].slice(0,20);st.hiddenNames=(st.hiddenNames||[]).filter(x=>x!==name)}keep();
   const rec={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,line:cur().name,first:+st.first,end:+st.end,gap:c.gap,emp:c.emp||0,pitch:c.p,roll:c.est?`${c.lo}~${c.hi}`:(c.wrap?rollN():null),etaHi:c.est?Math.round(c.etaHi):null,min:Math.round(c.min*10)/10,paused:c.paused||0,off:c.off||0,savedAt:Date.now(),eta:Math.round(c.eta),alarm:!!nAlarm};
   logHist(c,name);
   const old=name?saved.find(r=>r.name===name):saved.find(r=>!r.name&&r.line===rec.line);
@@ -782,7 +804,7 @@ $('dlgOk').addEventListener('click',()=>{
   pushIn();st.lines=rows.map(x=>({id:x.id,name:x.name.slice(0,20),pitch:Math.round(x.pitch*100)/100}));
   cur();keep();syncSettings();$('dlg').classList.add('hide');toast('라인 설정을 저장했어요');render();
 });
-const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,gaps:st.gaps||[],lead:leadM(),est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
+const setPack=()=>({lines:st.lines,line:st.line,roll:st.roll||null,gaps:st.gaps||[],lead:leadM(),est:st.est,shifts:st.shifts,breaks:st.breaks,names:st.names||[],hiddenNames:st.hiddenNames||[],multi:!!st.multi,alarmDef:st.alarmDef!==false,at:Date.now()});
 let syncing=false,syncAgain=false;
 async function syncSettings(){if(!setRef)return;if(syncing){syncAgain=true;return}syncing=true;try{await setRef.set(setPack())}catch(e){}syncing=false;if(syncAgain){syncAgain=false;syncSettings()}}
 async function delHist(id){
